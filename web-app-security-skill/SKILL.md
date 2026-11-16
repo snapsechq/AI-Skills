@@ -45,9 +45,11 @@ Your objective is to ingest the target web application context (`context.json` o
    ```bash
    python3 scripts/parse_context.py <path_to_context_file>
    ```
-   This script parses `target_url`, `orgId`, `runId`, `pentestId`, credentials, and initializes `./session-<runId>/`.
+   This script parses `target_url`, `orgId`, `runId`, `pentestId`, credentials, `instructions`, and initializes `./session-<runId>/`.
 3. **Initialize Test Plan**:
    Review `resources/was_planning_and_checklist.md` and initialize `was_test_plan.md` and `was_test_checklist.md`.
+4. **Review Custom Instructions (if provided)**:
+   If `instructions` are present in `normalized_context.json`, carefully review and incorporate them into `was_test_plan.md`. The user may specify specific endpoints, roles, test accounts, high-priority vulnerabilities, or areas/paths to focus on or avoid. Always prioritize user instructions during testing.
 
 ---
 
