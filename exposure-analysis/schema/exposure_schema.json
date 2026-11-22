@@ -54,8 +54,21 @@
         "enum": ["critical", "high", "medium", "low"]
       },
       "confidence": {
-        "type": "string",
-        "enum": ["critical", "high", "medium", "low"]
+        "type": "object",
+        "required": ["score", "value"],
+        "properties": {
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Confidence score between 0.0 and 1.0 reflecting verification certainty"
+          },
+          "value": {
+            "type": "string",
+            "enum": ["high", "medium", "low"],
+            "description": "Qualitative confidence rating"
+          }
+        }
       },
       "impact": {
         "type": "string",
