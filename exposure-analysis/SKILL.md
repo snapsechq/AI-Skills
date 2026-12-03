@@ -61,7 +61,7 @@ Before active scanning, prepare the workspace and query the attack surface in an
    * Review signals with `python3 scripts/query_assets.py session-<session_id>/signals.json --signals` and add all matched signals to Phase 2 of `checklist.md`.
    * Maintain status checkboxes (`[ ]` Pending, `[~]` In Progress, `[x]` Assessed, `[-]` Inactive / Not Applicable) across every asset and its assigned skill checks to ensure rigorous 100% full attack surface and skill coverage.
 3. **Build `plan.md` & Skill Consumption Pipeline**:
-   * Review existing known exposures with `python3 scripts/query_assets.py session-<session_id>/existing_exposures.json --exposures` to avoid duplicate findings.
+   * Review existing known exposures with `python3 scripts/query_assets.py session-<session_id>/existing_exposures.json --exposures` to avoid creating duplicate findings and to identify any existing exposures missing fields (e.g., `action_plan`, `attack_path`, `exposure_tag`, `remediation`, `steps_to_reproduce`, `references`) that need enrichment.
    * Review detected technologies with `python3 scripts/query_assets.py session-<session_id>/assets.json --technologies`.
    * Structure `plan.md` around the two-phase assessment workflow:
      - **Phase 1: Autonomous Assessment via Modular Skills**: The agent must consume the specialized guides from the `skills/` folder and execute them one by one across the target assets:
@@ -125,10 +125,12 @@ After the autonomous scanning phase completes and candidate exposures are record
 
 ### 6. Format & Output
 * Assign a deterministic `exposure_tag` to every finding strictly following the specification in `schema/output_rules.md`. Ensure identical exposures on the same target always produce the exact same tag for ingestion deduplication.
+* Generate a tailored `action_plan` (an ordered list of remediation steps, each with `title` and `description`) for every finding, covering immediate containment, root-cause fix, and verification.
+* **Enrich Existing Exposures**: Check `session-<session_id>/existing_exposures.json` for any existing exposures that are missing `action_plan` or other schema fields (`attack_path`, `exposure_tag`, `remediation`, `steps_to_reproduce`, `references`, `impact`, `description`). For any incomplete existing exposure, enrich and include it in the output with the missing fields populated, **keeping its `title` and `associatedAsset` (and `exposure_tag` if already present) exact and unchanged** so backend ingestion updates the existing record rather than creating a duplicate. Omit existing exposures that are already complete.
 * Verify all candidate findings against `schema/output_rules.md` and `resources/finding_Validation_example.md`.
-* Ensure no finding duplicates an entry in `session-<session_id>/existing_exposures.json`.
+* Ensure no new finding duplicates an existing entry in `session-<session_id>/existing_exposures.json`.
 * Format output as a **raw JSON array** strictly matching `schema/exposure_schema.json` and the constraints in `schema/output_rules.md`.
-* Save final results to the results file path specified in the execution prompt. Return `[]` if no verified exposures exist.
+* Save final results to the results file path specified in the execution prompt. Return `[]` if no verified exposures or enrichments exist.
 
 ---
 

@@ -16,7 +16,8 @@
       "remediation",
       "steps_to_reproduce",
       "references",
-      "attack_path"
+      "attack_path",
+      "action_plan"
     ],
     "properties": {
       "associatedAsset": {
@@ -90,6 +91,25 @@
             "status": {
               "type": "string",
               "enum": ["confirmed", "inferred"]
+            }
+          }
+        }
+      },
+      "action_plan": {
+        "type": "array",
+        "minItems": 1,
+        "description": "Ordered list of concrete remediation steps required to contain, fix, and verify closure of the exposure",
+        "items": {
+          "type": "object",
+          "required": ["title", "description"],
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Concise, actionable remediation step title"
+            },
+            "description": {
+              "type": "string",
+              "description": "Specific technical remediation action to execute and how to verify it"
             }
           }
         }

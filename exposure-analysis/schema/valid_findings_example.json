@@ -34,6 +34,20 @@
         "step": "Extracted tokens allow arbitrary remote command execution across cluster nodes",
         "status": "inferred"
       }
+    ],
+    "action_plan": [
+      {
+        "title": "Remove public exposure",
+        "description": "Take the Kubernetes dashboard endpoint off the public internet and restrict ingress access behind a VPN or authenticated zero-trust gateway. Verify external requests return 403 or time out."
+      },
+      {
+        "title": "Enforce RBAC and SSO authentication",
+        "description": "Require identity-provider SSO for dashboard sessions and remove overly permissive cluster-admin bindings from the dashboard service account."
+      },
+      {
+        "title": "Rotate cluster credentials and review logs",
+        "description": "Rotate exposed service-account tokens and cluster secrets, and audit Kubernetes API-server logs for unauthorized access prior to containment."
+      }
     ]
   },
   {
@@ -65,6 +79,16 @@
       {
         "step": "Attacker dumps repository objects to reconstruct complete source tree",
         "status": "inferred"
+      }
+    ],
+    "action_plan": [
+      {
+        "title": "Block web server access to dotfiles",
+        "description": "Update Nginx or Apache configuration to deny all requests matching /.git and hidden metadata paths with HTTP 403 or 404. Verify curl -I https://api.example.com/.git/HEAD no longer returns 200."
+      },
+      {
+        "title": "Audit and rotate committed secrets",
+        "description": "Scan the exposed repository history for hardcoded API keys, tokens, or credentials and rotate any secrets that were accessible."
       }
     ]
   }
