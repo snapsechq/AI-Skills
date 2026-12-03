@@ -46,6 +46,12 @@ def parse_context(context_path):
 
     credentials = ctx.get("credentials") or pentest_config.get("credentials") or {}
     scope = ctx.get("scope") or [target_url] if target_url else []
+    instructions = (
+        ctx.get("instructions")
+        or pentest_config.get("instructions")
+        or ctx.get("notes")
+        or ""
+    )
 
     session_dir = f"./session-{run_id}"
     os.makedirs(session_dir, exist_ok=True)
@@ -59,6 +65,7 @@ def parse_context(context_path):
         "target_url": target_url,
         "credentials": credentials,
         "scope": scope,
+        "instructions": instructions,
         "session_dir": session_dir
     }
 

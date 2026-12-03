@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """
 query_assets.py
-CLI interface tool to query, filter, correlate assets, existing exposures, and signals/rules from ASM dump data.
+CLI interface tool to query, filter, and correlate assets and existing exposures from ASM dump data.
 """
 
 import sys
 import os
-import re
 import json
 import argparse
 from pathlib import Path
@@ -23,104 +22,15 @@ def load_data(file_path):
     if isinstance(raw, dict):
         assets = raw.get("assets", [])
         exposures = raw.get("existing_exposures", [])
-        signals = raw.get("signals", []) or raw.get("rules", [])
-        return assets, exposures, signals
+        return assets, exposures
     
-    # If it's a list (e.g. split assets.json, signals.json, or exposures.json)
+    # If it's a list (e.g. split assets.json or existing_exposures.json)
     if isinstance(raw, list):
-        # Infer if this list is signals or assets
-        if raw and isinstance(raw[0], dict) and ("parsed_yaml" in raw[0] or ("name" in raw[0] and "match" in raw[0])):
-            return [], [], raw
-        elif raw and isinstance(raw[0], dict) and ("associatedAsset" in raw[0] and "title" in raw[0]):
-            return [], raw, []
-        return raw, [], []
+        if raw and isinstance(raw[0], dict) and ("associatedAsset" in raw[0] and "title" in raw[0]):
+            return [], raw
+        return raw, []
 
-    return [], [], []
-
-def get_nested_val(obj, key_path):
-    parts = key_path.split(".")
-    curr = obj
-    for p in parts:
-        if isinstance(curr, dict) and p in curr:
-            curr = curr[p]
-        else:
-            return None
-    return curr
-
-def record_matches_rule_query(record, match_query):
-    if not match_query or not isinstance(match_query, (dict, list)):
-        return False
-
-    if isinstance(match_query, list):
-        if len(match_query) == 0: return False
-        return all(record_matches_rule_query(record, m) for m in match_query)
-
-    for k, v in match_query.items():
-        if k == "$and" and isinstance(v, list):
-            if not all(record_matches_rule_query(record, item) for item in v):
-                return False
-            continue
-        if k == "$or" and isinstance(v, list):
-            if not any(record_matches_rule_query(record, item) for item in v):
-                return False
-            continue
-
-        actual_val = get_nested_val(record, k)
-
-        if isinstance(v, dict):
-            for op, op_val in v.items():
-                if op == "$eq" and actual_val != op_val:
-                    return False
-                if op == "$ne" and actual_val == op_val:
-                    return False
-                if op == "$in" and (not isinstance(op_val, list) or actual_val not in op_val):
-                    return False
-                if op == "$nin" and isinstance(op_val, list) and actual_val in op_val:
-                    return False
-                if op == "$regex":
-                    flags = re.IGNORECASE if v.get("$options", "").lower() == "i" else 0
-                    if not actual_val or not re.search(str(op_val), str(actual_val), flags):
-                        return False
-        else:
-            if actual_val != v:
-                return False
-
-    return True
-
-def match_signals_against_assets(assets, signals, target_signal_name=None):
-    results = []
-    for s in signals:
-        s_name = s.get("name", "Unknown Signal")
-        if target_signal_name and s_name.lower() != target_signal_name.lower():
-            continue
-
-        match_query = (s.get("parsed_yaml") or {}).get("match") or s.get("match") or {}
-        matched_assets = []
-
-        if match_query:
-            for a in assets:
-                if record_matches_rule_query(a, match_query):
-                    matched_assets.append({
-                        "id": str(a.get("_id", "")),
-                        "type": a.get("type"),
-                        "value": a.get("value"),
-                        "subdomain": a.get("subdomain"),
-                        "ip": a.get("ip"),
-                        "properties": a.get("properties")
-                    })
-
-        results.append({
-            "signal_name": s_name,
-            "risk": s.get("risk", "info"),
-            "category": s.get("category", "General"),
-            "description": s.get("description", ""),
-            "remediation": s.get("remediation", ""),
-            "impact": s.get("impact", ""),
-            "match_query": match_query,
-            "match_count": len(matched_assets),
-            "matched_assets": matched_assets
-        })
-    return results
+    return [], []
 
 def list_subdomains(assets):
     subdomains = {}
@@ -268,9 +178,8 @@ def list_technologies(assets):
     return [{"technology": k, "affected_assets": sorted(v)} for k, v in sorted(tech_map.items())]
 
 def main():
-    parser = argparse.ArgumentParser(description="Query and correlate ASM attack surface data, exposures, and signals")
+    parser = argparse.ArgumentParser(description="Query and correlate ASM attack surface data and existing exposures")
     parser.add_argument("dataset", help="Path to assets JSON file (or combined dump)")
-    parser.add_argument("--signals-file", help="Optional path to signals.json file if dataset only contains assets")
     parser.add_argument("--list-subdomains", action="store_true", help="List all unique subdomains with status, IPs, and ports")
     parser.add_argument("--list-ips", action="store_true", help="List all unique IPs with hostnames and ports")
     parser.add_argument("--get-asset", metavar="TARGET", help="Get full correlated profile for a subdomain or IP")
@@ -278,20 +187,11 @@ def main():
     parser.add_argument("--open-ports", action="store_true", help="List all discovered open ports with service and version info")
     parser.add_argument("--technologies", action="store_true", help="List all detected technologies and corresponding assets")
     parser.add_argument("--exposures", action="store_true", help="List existing known exposures to prevent duplication")
-    parser.add_argument("--signals", action="store_true", help="List available signals/rules for the organization")
-    parser.add_argument("--match-signals", action="store_true", help="Evaluate signals against assets and list all matching assets")
-    parser.add_argument("--match-signal", metavar="NAME", help="Find all assets matching a specific signal name")
-    parser.add_argument("--summary", action="store_true", help="Print overall statistics of assets, exposures, and signals")
+    parser.add_argument("--summary", action="store_true", help="Print overall statistics of assets and exposures")
     parser.add_argument("--json", action="store_true", help="Output results in JSON format")
 
     args = parser.parse_args()
-    assets, exposures, signals = load_data(args.dataset)
-
-    # If signals-file is explicitly provided, load signals from it
-    if args.signals_file:
-        _, _, file_signals = load_data(args.signals_file)
-        if file_signals:
-            signals = file_signals
+    assets, exposures = load_data(args.dataset)
 
     output = None
 
@@ -364,29 +264,6 @@ def main():
                 print(f"  - [{e.get('severity', 'info')}] {e.get('title')} on {target}")
             return
 
-    elif args.signals:
-        output = signals
-        if not args.json:
-            print(f"[+] {len(signals)} Signals/Rules Available in dataset:")
-            for s in signals:
-                print(f"  - [{s.get('risk', 'info')}] {s.get('name')} (Category: {s.get('category', 'General')})")
-            return
-
-    elif args.match_signals or args.match_signal:
-        target_name = args.match_signal
-        output = match_signals_against_assets(assets, signals, target_name)
-        if not args.json:
-            matched_total = sum(item["match_count"] for item in output)
-            print(f"[+] Signal Matching Evaluation ({len(output)} signals evaluated, {matched_total} asset matches):")
-            for item in output:
-                if item["match_count"] > 0:
-                    print(f"\n  🎯 [{item['risk'].upper()}] {item['signal_name']} ({item['match_count']} matching assets)")
-                    print(f"     Description: {item['description']}")
-                    for m in item["matched_assets"]:
-                        target_disp = m["subdomain"] or m["ip"] or m["value"]
-                        print(f"     -> Match: {m['type']} '{m['value']}' on {target_disp}")
-            return
-
     else:
         # Default summary
         counts = {}
@@ -396,14 +273,12 @@ def main():
         output = {
             "total_assets": len(assets),
             "asset_types": counts,
-            "existing_exposures_count": len(exposures),
-            "available_signals_count": len(signals)
+            "existing_exposures_count": len(exposures)
         }
         if not args.json:
             print(f"[+] Attack Surface Dump Summary:")
             print(f"    - Total Asset Records: {len(assets)}")
             print(f"    - Existing Exposures: {len(exposures)}")
-            print(f"    - Organization Signals/Rules: {len(signals)}")
             for t, c in sorted(counts.items()):
                 print(f"    - {t}: {c}")
             return

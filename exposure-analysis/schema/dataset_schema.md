@@ -1,12 +1,12 @@
 # Attack Surface Dataset Schema & Querying Guide
 
-The ASM attack surface dump file provided in the execution context contains all discovered assets, existing findings, and organization signals/rules.
+The ASM attack surface dump file provided in the execution context contains all discovered assets and existing findings.
 
 ---
 
 ## 1. Top-Level Structure
 
-The input file (`assets-<orgId>-<runId>.json`) contains three primary arrays:
+The input file (`assets-<orgId>-<runId>.json`) contains two primary arrays:
 
 ```json
 {
@@ -15,9 +15,6 @@ The input file (`assets-<orgId>-<runId>.json`) contains three primary arrays:
   ],
   "existing_exposures": [
     /* Array of previously identified exposures (DO NOT DUPLICATE) */
-  ],
-  "signals": [
-    /* Array of active organization detection rules/signals to validate on matching assets */
   ]
 }
 ```
@@ -35,8 +32,7 @@ python3 scripts/split_dataset.py <path_to_dump_file> --out-dir session-<session_
 This generates:
 * `session-<session_id>/assets.json`: Clean array of asset records.
 * `session-<session_id>/existing_exposures.json`: Array of known exposures.
-* `session-<session_id>/signals.json`: Array of organization rules/signals to match and validate.
-* Summary statistics (subdomain count, IP count, available signals, breakdown by type).
+* Summary statistics (subdomain count, IP count, breakdown by type).
 
 ---
 
@@ -64,37 +60,7 @@ Assets are linked by common fields:
 
 ---
 
-## 4. Signals / Rules Schema
-
-Each item in `signals` represents a detection rule configured for the organization:
-
-```json
-{
-  "_id": "670...",
-  "name": "Exposed MySQL Database",
-  "category": "Database Exposure",
-  "risk": "high",
-  "description": "MySQL database listener port is exposed to the public internet.",
-  "impact": "Potential brute-force attack or exploitation of unauthenticated access.",
-  "remediation": "Restrict port 3306 behind VPN or firewall allowlist.",
-  "references": ["https://cwe.mitre.org/data/definitions/284.html"],
-  "match": {
-    "type": "port",
-    "properties.port_service": "mysql"
-  }
-}
-```
-
-### Signal Structure & Attributes:
-* `name`: Rule/signal name (e.g., "Exposed Git Repository", "MySQL Exposed to Internet").
-* `risk`: Suggested severity (`critical`, `high`, `medium`, `low`, `info`).
-* `category`: Broad issue category.
-* `description`, `impact`, `remediation`: Context and remediation guidance.
-* `match`: Query condition used to identify matching assets across the attack surface.
-
----
-
-## 5. Existing Exposures Schema
+## 4. Existing Exposures Schema
 
 Each item in `existing_exposures` represents a previously reported exposure:
 ```json
@@ -115,12 +81,12 @@ Each item in `existing_exposures` represents a previously reported exposure:
 
 ---
 
-## 6. Querying Assets & Matching Signals with `scripts/query_assets.py`
+## 5. Querying Assets with `scripts/query_assets.py`
 
-Use the dedicated querying interface to inspect assets and correlate signals:
+Use the dedicated querying interface to inspect and correlate assets:
 
 ```bash
-# 1. Summary of all asset types, exposures, and signals
+# 1. Summary of all asset types and exposures
 python3 scripts/query_assets.py <assets_file> --summary
 
 # 2. List all unique subdomains with their status, resolved IPs, and open ports
@@ -141,15 +107,6 @@ python3 scripts/query_assets.py <assets_file> --technologies
 # 7. List existing exposures to avoid reporting duplicates
 python3 scripts/query_assets.py <dump_or_exposures_file> --exposures
 
-# 8. List all organization signals/rules
-python3 scripts/query_assets.py <dump_or_signals_file> --signals
-
-# 9. Evaluate and match signals against assets to find targets for signal validation
-python3 scripts/query_assets.py session-<session_id>/assets.json --signals-file session-<session_id>/signals.json --match-signals
-
-# 10. Match assets for a specific signal
-python3 scripts/query_assets.py session-<session_id>/assets.json --signals-file session-<session_id>/signals.json --match-signal "Exposed MySQL Database"
-
 # Append --json to any command to receive raw JSON for scripting/piping
-python3 scripts/query_assets.py session-<session_id>/assets.json --signals-file session-<session_id>/signals.json --match-signals --json
+python3 scripts/query_assets.py session-<session_id>/assets.json --list-subdomains --json
 ```

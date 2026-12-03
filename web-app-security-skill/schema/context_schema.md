@@ -21,7 +21,8 @@ The Web Application Security Agent receives a runtime execution context (e.g. `c
   },
   "auth_type": "form",
   "login_url": "https://example.com/login",
-  "nuclei_enabled": true
+  "nuclei_enabled": true,
+  "instructions": "Focus on API endpoints under /api/v2 and test role escalation between user and admin"
 }
 ```
 
@@ -39,4 +40,5 @@ The Web Application Security Agent receives a runtime execution context (e.g. `c
 | `auth_type` | String | No | Authentication type: `form`, `basic`, `bearer`, or `none` |
 | `login_url` | String | No | Path or URL for authentication form |
 | `nuclei_enabled` | Boolean | No | Whether to execute Nuclei pre-scan |
+| `instructions` | String | No | User-provided instructions, focus areas, or paths for the AI pentester |
 

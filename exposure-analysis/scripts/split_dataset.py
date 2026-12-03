@@ -30,20 +30,15 @@ def split_dataset(input_path, out_dir=None):
 
     assets = data.get("assets", [])
     existing_exposures = data.get("existing_exposures", [])
-    signals = data.get("signals", []) or data.get("rules", [])
 
     assets_file = out_dir / "assets.json"
     exposures_file = out_dir / "existing_exposures.json"
-    signals_file = out_dir / "signals.json"
 
     with open(assets_file, "w", encoding="utf-8") as f:
         json.dump(assets, f, indent=2)
 
     with open(exposures_file, "w", encoding="utf-8") as f:
         json.dump(existing_exposures, f, indent=2)
-
-    with open(signals_file, "w", encoding="utf-8") as f:
-        json.dump(signals, f, indent=2)
 
     # Compute breakdown by type
     type_counts = {}
@@ -66,27 +61,23 @@ def split_dataset(input_path, out_dir=None):
     print(f"[+] Successfully split dataset:")
     print(f"    - Assets file: {assets_file} ({len(assets)} items)")
     print(f"    - Existing Exposures file: {exposures_file} ({len(existing_exposures)} items)")
-    print(f"    - Signals/Rules file: {signals_file} ({len(signals)} items)")
     print(f"[+] Attack Surface Summary:")
     print(f"    - Unique Subdomains: {len(subdomains)}")
     print(f"    - Unique IPs: {len(ips)}")
-    print(f"    - Available Signals to Validate: {len(signals)}")
     for t, count in sorted(type_counts.items()):
         print(f"    - Type '{t}': {count}")
 
     return {
         "assets_file": str(assets_file),
         "exposures_file": str(exposures_file),
-        "signals_file": str(signals_file),
         "total_assets": len(assets),
         "total_exposures": len(existing_exposures),
-        "total_signals": len(signals),
         "subdomains_count": len(subdomains),
         "ips_count": len(ips)
     }
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Split ASM dataset dump into assets.json, existing_exposures.json, and signals.json")
+    parser = argparse.ArgumentParser(description="Split ASM dataset dump into assets.json and existing_exposures.json")
     parser.add_argument("dataset", help="Path to the combined assets-<orgId>-<runId>.json dump file")
     parser.add_argument("--out-dir", "-o", help="Output directory to save split files (defaults to same folder as dataset)")
     args = parser.parse_args()
