@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FalsePositiveAnalysisResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "decision",
+    "indicators",
+    "reasoning_chain",
+    "report_quality",
+    "recommended_action"
+  ],
+  "properties": {
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "is_false_positive",
+        "classification",
+        "confidence",
+        "summary",
+        "reason"
+      ],
+      "properties": {
+        "is_false_positive": {
+          "type": "boolean"
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["FALSE_POSITIVE", "NOT_FALSE_POSITIVE", "UNCERTAIN"]
+        },
+        "confidence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "indicators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["direction", "title", "description"],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": ["false_positive", "legitimate", "neutral"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "reasoning_chain": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step", "conclusion"],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "conclusion": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "report_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "has_reproduction_steps",
+        "has_proof_of_concept",
+        "is_version_only_match",
+        "notes"
+      ],
+      "properties": {
+        "has_reproduction_steps": {
+          "type": "boolean"
+        },
+        "has_proof_of_concept": {
+          "type": "boolean"
+        },
+        "is_version_only_match": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "recommended_action": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "decision": {
+    "is_false_positive": true,
+    "classification": "FALSE_POSITIVE",
+    "confidence": 95,
+    "summary": "The report identifies CVE-2023-40890 as affecting libzbar0, but the installed version 0.23.92-4build2 is newer than the vulnerable version 0.23.90, so it is already patched.",
+    "reason": "The report explicitly states that the installed version is 0.23.92-4build2 while the CVE description specifies the vulnerability exists in ZBar 0.23.90. Since the installed version is greater than the vulnerable version, the finding is a false positive due to the component being unaffected."
+  },
+  "indicators": [
+    {
+      "direction": "false_positive",
+      "title": "Installed version is newer than affected version",
+      "description": "Installed version 0.23.92-4build2 exceeds the vulnerable version 0.23.90 stated in the report."
+    }
+  ],
+  "reasoning_chain": [
+    {
+      "step": 1,
+      "conclusion": "Checked reported vulnerable version (0.23.90) against installed package version (0.23.92-4build2)."
+    },
+    {
+      "step": 2,
+      "conclusion": "Final assessment: FALSE_POSITIVE because the report's own version data shows the component is already patched."
+    }
+  ],
+  "report_quality": {
+    "has_reproduction_steps": false,
+    "has_proof_of_concept": false,
+    "is_version_only_match": true,
+    "notes": "Version-based SCA finding with clear installed vs affected version mismatch."
+  },
+  "recommended_action": "Mark as False Positive"
+}
