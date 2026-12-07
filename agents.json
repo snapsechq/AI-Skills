@@ -3,7 +3,7 @@
         {
             "name": "Exposure Analysis Agent",
             "value": "exposure-analysis",
-            "agent_backend": "hermes",
+            "agent_backend": "freehand",
             "description": "Identifies and analyzes attack surface, shadow IT, and exposed digital assets.",
             "skill_folder": "exposure_analysis"
         },
