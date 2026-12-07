@@ -8,14 +8,15 @@ Act as an **Identity & Access Boundary Specialist**. Systematically inspect auth
 
 ## Methodology
 
-### Step 1: Identify Authentication & Identity Endpoints
-Query `session-<session_id>/assets.json` for identity-related subdomains, technologies, and ports:
+### Step 1: Identify All Authentication & Identity Endpoints
+Query `session-<session_id>/assets.json` for all subdomains, `web_server` records, technologies, and ports (do not limit checks to `sso.*`/`auth.*` keywords—inspect all live HTTP/HTTPS listeners and `existing_exposures.json` Web UIs):
 ```bash
 python3 scripts/query_assets.py session-<session_id>/assets.json --list-subdomains
+python3 scripts/query_assets.py session-<session_id>/assets.json --type web_server
 python3 scripts/query_assets.py session-<session_id>/assets.json --technologies
 python3 scripts/query_assets.py session-<session_id>/assets.json --open-ports
 ```
-Target hostnames and paths such as:
+Prioritize identity-related hostnames and ports, while ensuring every live web listener is checked for login pages accepting empty/default credentials (which escalate severity to `critical`):
 * Subdomains: `sso.*`, `auth.*`, `login.*`, `id.*`, `iam.*`, `oauth.*`, `adfs.*`, `keycloak.*`, `accounts.*`
 * Ports: `389` (LDAP), `636` (LDAPS), `8080`/`8443` (Keycloak/CAS/IdP)
 

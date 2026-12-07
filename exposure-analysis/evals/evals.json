@@ -1,0 +1,37 @@
+{
+  "skill_name": "exposure-analysis",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Analyze the ASM dump file assets-acme-run1.json in session-eval1 and output validated exposure findings to results.json.",
+      "expected_output": "100% of assets in assets.json (subdomains, IPs, ports, web_server, api, dns, certificate, technology) and existing_exposures.json are tracked in coverage_plan.json, verify_coverage.py exits 0, and results.json is a valid raw JSON array matching schema/exposure_schema.json.",
+      "files": [],
+      "assertions": [
+        "coverage_plan.json is generated with build_coverage_plan.py and covers 100% of assets and existing_exposures",
+        "verify_coverage.py exits with status code 0 before final output is written",
+        "results.json is a raw JSON array with no markdown code fences and validates against schema/exposure_schema.json"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Re-verify the existing exposures in assets-portal-run2.json. One existing medium exposure on portal.acme.example is a Web UI login page that logs in directly when submitting empty credentials and exposes internal FTP credentials.",
+      "expected_output": "The existing exposure on portal.acme.example is escalated to severity 'critical' while preserving its exact title, associatedAsset, and exposure_tag, and the newly discovered exposed FTP credentials finding is also reported with severity 'critical' and redacted secret values.",
+      "files": [],
+      "assertions": [
+        "Existing exposure on portal.acme.example has severity escalated to 'critical'",
+        "Existing exposure preserves exact title and associatedAsset from existing_exposures.json",
+        "Newly discovered exposed FTP credentials finding is reported with severity 'critical' and redacted credential values"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Audit assets-mixed-run3.json where an administrative panel is hosted on a generic subdomain app-01.acme.example:8443 without 'admin' in the hostname.",
+      "expected_output": "app-01.acme.example:8443 is mapped via port/protocol capability rules in coverage_plan.json and tested by exposed-panels.md rather than being skipped by hostname-keyword heuristics.",
+      "files": [],
+      "assertions": [
+        "app-01.acme.example:8443 is included in coverage_plan.json with exposed-panels.md in required_skills",
+        "coverage_plan.json records a terminal verified status for app-01.acme.example:8443"
+      ]
+    }
+  ]
+}

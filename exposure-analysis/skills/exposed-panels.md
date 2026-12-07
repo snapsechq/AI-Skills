@@ -8,12 +8,13 @@ Act as an **Administrative Panel & Interface Specialist**. Systematically discov
 
 ## Methodology
 
-### Step 1: Subdomain Extraction & Role Heuristics
-Extract all in-scope subdomains and hostnames from `checklist.md` / `assets.json`:
+### Step 1: Extract All HTTP/HTTPS Assets & Role Heuristics
+Extract **all** in-scope subdomains, IPs, open web ports, and `web_server` assets from `session-<session_id>/coverage_plan.json` / `assets.json` (do **not** restrict testing only to hostname keywords—generic hostnames and raw IP:port listeners frequently host admin portals):
 ```bash
 python3 scripts/query_assets.py session-<session_id>/assets.json --list-subdomains
+python3 scripts/query_assets.py session-<session_id>/assets.json --type web_server
 ```
-Identify target hostnames whose names indicate administrative, infrastructure, or internal management roles:
+Prioritize hostnames whose names indicate administrative, infrastructure, or internal management roles, while still checking **all** remaining live HTTP/HTTPS listeners:
 
 | Category | High-Risk Subdomain Keywords |
 |---|---|
@@ -49,17 +50,15 @@ Check targeted paths based on detected technologies:
 * **API Documentation & Introspection**: `/swagger-ui.html`, `/swagger/index.html`, `/v2/api-docs`, `/openapi.json`, `/actuator`, `/actuator/env`
 
 ### Step 4: Access Boundary & Authentication Evaluation
-For every discovered panel, evaluate the security boundary:
-1. **Check for Unauthenticated Access (Critical)**:
+For every discovered panel (including Web UIs correlated with `existing_exposures.json`), evaluate the security boundary:
+1. **Check for Unauthenticated Access (Critical):**
    * Does the dashboard load directly without requesting authentication?
    * *Examples*: Unauthenticated Kubernetes Dashboard, Grafana with anonymous admin role enabled, open Prometheus query console, or unprotected Spring Boot Actuator endpoints.
-2. **Check for Default / Weak Credentials (High / Critical)**:
-   * If a login form is present, run a non-destructive credential check with `scripts/test_admin_auth.py` using `resources/top_credentials.json`:
-     ```bash
-     python3 scripts/test_admin_auth.py https://<subdomain>/admin/login
-     ```
-   * *Rule*: Stop testing immediately once a valid login is proven. Never modify settings or production state.
-3. **Verify Zero Trust / Network Isolation (High / Medium)**:
+2. **Check for Empty / Blank Credentials & Default Credentials (Critical):**
+   * If a login form is present, first verify whether submitting **empty/blank credentials** (e.g., clicking Login with no username or password, or a blank password) grants authenticated access.
+   * Next, verify whether known default/factory credentials are accepted, stopping immediately once a valid login is proven. Never modify settings or production state.
+   * **Post-Auth Inspection & Escalation:** If empty or default credentials succeed, inspect the immediate landing view (read-only) for exposed sensitive data (e.g., FTP credentials, database credentials, API keys; redact live secrets in output). Raise both any matching existing exposure in `existing_exposures.json` and any newly discovered findings to **`critical`** severity.
+3. **Verify Zero Trust / Network Isolation (High / Medium):**
    * Determine if an internal infrastructure tool (Jenkins, ArgoCD, RabbitMQ) is exposed directly to the public internet rather than restricted behind corporate SSO (Okta, Google IAP) or a VPN.
 
 ### Step 5: Non-Findings vs. Real Exposures

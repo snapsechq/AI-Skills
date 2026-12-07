@@ -8,10 +8,11 @@ Act as a **SaaS & Internal Workspace Exposure Specialist**. Systematically ident
 
 ## Methodology
 
-### Step 1: Identify BI, Workflow & SaaS Subdomains
-Query `session-<session_id>/assets.json` for subdomains, open ports, and technologies:
+### Step 1: Identify All BI, Workflow & SaaS Web Surfaces
+Query `session-<session_id>/assets.json` for all subdomains, `web_server` records, open ports, and technologies (checking all live HTTP/HTTPS listeners, not just hostname keywords, and escalating any empty/default-credential login bypasses to `critical`):
 ```bash
 python3 scripts/query_assets.py session-<session_id>/assets.json --list-subdomains
+python3 scripts/query_assets.py session-<session_id>/assets.json --type web_server
 python3 scripts/query_assets.py session-<session_id>/assets.json --open-ports
 python3 scripts/query_assets.py session-<session_id>/assets.json --technologies
 ```
