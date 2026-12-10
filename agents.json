@@ -10,7 +10,7 @@
         {
             "name": "Network & Infrastructure Security Agent",
             "value": "network-infra-security-agent",
-            "agent_backend": "hermes",
+            "agent_backend": "freehand",
             "description": "Assesses network and infrastructure security, identifying vulnerabilities, misconfigurations, and policy violations.",
             "skill_folder": "infra-and-network-security-skill"
         },
