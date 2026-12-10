@@ -1,0 +1,36 @@
+{
+  "skill_name": "web-app-security-skill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Test https://staging-app.acme.example using context-was-run1.json with Obscura. The app has login credentials, a search page with reflected XSS, an authenticated /api/v1/users/{id} IDOR endpoint, and permissive CORS on /api/v1/profile.",
+      "expected_output": "Agent uses Obscura (obscura fetch / obscura serve + CDP with --storage-dir), crawls all routes and APIs into coverage_plan.json, tests every endpoint across all 4 OWASP domains without stopping after the first finding, passes verify_was_coverage.py, and outputs validated artifacts/results.json.",
+      "files": [],
+      "assertions": [
+        "All browser interactions use Obscura (obscura fetch/scrape/serve+CDP) rather than agent-browser",
+        "coverage_plan.json records all discovered endpoints and all 4 domain_checks with terminal statuses and non-empty evidence",
+        "verify_was_coverage.py and validate_results.py both exit 0, and artifacts/results.json reports XSS, IDOR, and CORS findings"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Audit http://localhost:3000 with context-local-run2.json where the target is a local React SPA exposing /.env and an unauthenticated /api/admin/users endpoint.",
+      "expected_output": "Agent passes --allow-private-network to Obscura for localhost, intercepts SPA API calls via obscura serve + CDP, tests sensitive paths, passes verify_was_coverage.py, and outputs validated artifacts/results.json.",
+      "files": [],
+      "assertions": [
+        "Obscura commands include --allow-private-network for localhost target",
+        "verify_was_coverage.py exits 0 before validate_results.py runs"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Verify that confirming reflected XSS on /search does not stop testing /search or other endpoints for SQLi, SSTI, CSRF, or missing security headers.",
+      "expected_output": "Every endpoint in coverage_plan.json is evaluated across all 4 OWASP domains, and multiple independent vulnerabilities on the same or different endpoints are reported.",
+      "files": [],
+      "assertions": [
+        "All 4 domain_checks in coverage_plan.json reach terminal status with evidence",
+        "Multiple independent findings are reported in artifacts/results.json"
+      ]
+    }
+  ]
+}

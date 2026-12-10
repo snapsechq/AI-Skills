@@ -64,3 +64,11 @@ Act as a **Cryptographic & Transport Security Auditor**. Assess SSL/TLS configur
 2. **Diffie-Hellman Weak Key Exchange (Logjam CVE-2015-4000)**:
    - Check if DH parameters are smaller than 2048 bits:
      `nmap -p <port> --script ssl-dh-params <target_ip>`
+
+---
+
+## 5. Offensive TLS/DNS Checks (Adapted from `hunt-tls-network`)
+- **Offered ≠ Exploitable:** Flagging RC4/3DES/TLS 1.0 alone is Low/Info hardening; only escalate when an active decrypt/downgrade/Heartbleed memory leak or mTLS bypass is proven.
+- **mTLS / Client-Cert Bypass:** On mutual-TLS-protected ports (`443`, `8443`, `6443`), test connecting without a client cert (`curl -sk https://<target_ip>:<port>/`) and check if auth-only paths respond.
+- **Internal SAN / Certificate Leaks:** Inspect X.509 Subject Alternative Names (`openssl s_client ... | openssl x509 -noout -text`) for internal hostnames (`.corp`, `.internal`, `.local`, staging) and add them to target recon.
+- **Email & DNS Posture:** Check `dig TXT <domain> +short` (SPF), `dig TXT _dmarc.<domain> +short` (DMARC `p=none`/missing), and `dig AXFR <domain> @<ns>` for internal host exposure.

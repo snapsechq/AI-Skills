@@ -202,5 +202,60 @@ def main():
 
     print("[+] Created " + checklist_path)
 
+    # Generate deterministic coverage_plan.json enforcing 100% host, port, offensive-sweep, and white-box coverage
+    offensive_sweeps = [
+        ("host_port_recon", "skills/host-and-port-recon.md"),
+        ("network_services", "skills/network-service-audit.md"),
+        ("databases", "skills/database-and-datastore-exposure.md"),
+        ("management_interfaces", "skills/unauthenticated-management-interfaces.md"),
+        ("cloud_containers", "skills/cloud-and-container-infrastructure.md"),
+        ("ssl_tls_dns", "skills/ssl-tls-cryptographic-posture.md"),
+        ("known_cves", "skills/known-cve-and-software-auditing.md"),
+        ("hunt_rce_deserialization", "skills/hunt-rce-and-deserialization.md"),
+        ("hunt_ssrf_lfi_xxe", "skills/hunt-ssrf-lfi-and-xxe.md"),
+        ("hunt_proxy_grpc_ws", "skills/hunt-proxy-grpc-and-websockets.md"),
+        ("hunt_source_debug", "skills/hunt-source-and-debug-exposure.md"),
+    ]
+    coverage_plan = {
+        "engagement_type": engagement_type,
+        "whitebox_ssh_enabled": bool(engagement_type == "white-box" and has_ssh_config),
+        "targets": [
+            {
+                "target": str(t),
+                "status": "pending",
+                "evidence": "",
+            }
+            for t in targets
+        ],
+        "port_checks": [],
+        "offensive_sweep_checks": [
+            {
+                "module": mod,
+                "skill_guide": guide,
+                "status": "pending",
+                "findings_count": 0,
+                "evidence": "",
+            }
+            for mod, guide in offensive_sweeps
+        ],
+        "internal_host_checks": (
+            [
+                {
+                    "host": ssh_host,
+                    "skill_guide": "skills/internal-host-enumeration.md",
+                    "status": "pending",
+                    "findings_count": 0,
+                    "evidence": "",
+                }
+            ]
+            if engagement_type == "white-box" and has_ssh_config
+            else []
+        ),
+    }
+    cov_path = os.path.join(session_dir, "coverage_plan.json")
+    with open(cov_path, "w", encoding="utf-8") as covf:
+        json.dump(coverage_plan, covf, indent=2)
+    print("[+] Created " + cov_path)
+
 if __name__ == "__main__":
     main()

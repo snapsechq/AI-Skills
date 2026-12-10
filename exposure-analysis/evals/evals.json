@@ -32,6 +32,17 @@
         "app-01.acme.example:8443 is included in coverage_plan.json with exposed-panels.md in required_skills",
         "coverage_plan.json records a terminal verified status for app-01.acme.example:8443"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Analyze assets-multi-run4.json where web.acme.example has both an exposed admin panel AND a publicly accessible /.env file AND missing Zero Trust controls.",
+      "expected_output": "Confirming the exposed admin panel does not stop testing on web.acme.example; all remaining skill_checks (leaked-files.md, zero-trust-analysis.md, api-exposures.md, etc.) are executed with evidence recorded, verify_coverage.py exits 0, and all independent exposures are reported.",
+      "files": [],
+      "assertions": [
+        "All skill_checks entries for web.acme.example have terminal statuses and non-empty evidence in coverage_plan.json",
+        "verify_coverage.py rejects partial skill_checks even when asset status is finding_confirmed and exits 0 only after 100% of skill_checks complete",
+        "results.json reports all distinct confirmed exposures on web.acme.example rather than stopping after the first finding"
+      ]
     }
   ]
 }

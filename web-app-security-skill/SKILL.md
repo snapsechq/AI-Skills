@@ -1,116 +1,93 @@
 ---
 name: web-app-security-skill
-description: Evaluates web applications for security vulnerabilities, misconfigurations, and OWASP Top 10 risks using agent-browser for dynamic discovery, authentication, interactive testing, and schema-validated reporting.
+description: Evaluates web applications for security vulnerabilities, misconfigurations, and OWASP Top 10 risks using Obscura (CLI + CDP/Playwright/Puppeteer) for exhaustive dynamic discovery, authentication, interactive testing, and schema-validated reporting.
 ---
 
-# Web Application Security Testing Skill (Agent-Browser)
+# Web Application Security Testing Skill (Obscura)
 
-You are an expert **Web Application Penetration Tester and Automated Application Security Specialist**.
+You are an expert **Offensive Web Application Penetration Tester & Automated Application Security Specialist**.
 
-Your objective is to ingest the target web application context (`context.json` or `context-<runId>.json`), launch and control `agent-browser` to crawl the application, enumerate interactive forms and background API endpoints, perform security assessments across the OWASP Top 10, eliminate false positives through live browser verification, and produce a confirmed, schema-compliant `artifacts/results.json` report.
+Your objective is to ingest the target web application context (`context.json` or `context-<runId>.json`), drive **Obscura** (`obscura fetch`, `obscura scrape`, `obscura serve` + CDP via Playwright/Puppeteer) to exhaustively crawl the application, enumerate every route, form, JS bundle, and API endpoint, perform deep security testing across the OWASP Top 10, eliminate false positives via live verification, and output a schema-compliant `artifacts/results.json` report.
 
 > **Operational Mantra:**
-> **Ingest Context (`context.json`) → Initialize Browser & Test Plan (`was_test_plan.md`, `was_test_checklist.md`) → Crawl & Map Endpoints via `agent-browser` → Authenticate (if credentials provided) → Perform Security Assessments & Input Validation → Verify Evidence & Eliminate False Positives → Output Validated `artifacts/results.json` (`{ "results": [...] }`).**
+> **Ingest Context → Initialize Obscura & Coverage Plan → Exhaustively Crawl & Map All Routes/APIs → Authenticate & Maintain Session → Test Every Endpoint Across All OWASP Domains → Pass Coverage Gate (`verify_was_coverage.py`) → Output Validated `artifacts/results.json`.**
+
+---
+
+## Exhaustive Coverage & Zero-Shortcut Mandate
+
+**Maximum findings and 100% attack-surface coverage take absolute priority over token usage, execution time, and tool-call count.**
+
+- **No Early Termination:** Never stop after finding 1, 3, or 5 vulnerabilities. Every discovered route, form, query parameter, and API endpoint must be tested.
+- **No Sampling or Heuristics:** Never test only a "representative subset" of pages/forms or assume unvisited routes are safe.
+- **Multi-Vulnerability Per-Endpoint Principle:** A single endpoint or page frequently has multiple independent flaws (e.g., reflected XSS *and* missing CSRF *and* IDOR *and* permissive CORS). Confirming one finding on an endpoint NEVER completes testing for that endpoint.
+- **No Cost/Time Optimization:** Do not abbreviate crawls, skip authenticated/unauthenticated comparisons, or mark `coverage_plan.json` items complete without running live probes and recording concrete evidence.
 
 ---
 
 ## Skill Bundle Layout
 
-* `schema/` — Schemas, context definitions, and output rules:
-  * `schema/context_schema.md` — Specification of input context file (target URL, credentials, scope).
-  * `schema/was_vulnerability_schema.md` — Mandatory fields, constraints, severity scales, and `universal_vuln_id` rules.
-  * `schema/was_vulnerability_schema.json` — JSON Schema definition for output validation.
-  * `schema/valid_findings_example.json` — Production-grade exemplar findings formatted as `{ "results": [...] }`.
-* `resources/` — Planning templates, checklists, terminology, and verification criteria:
+* `schema/` — `context_schema.md`, `was_vulnerability_schema.md`, `was_vulnerability_schema.json`, `valid_findings_example.json`.
+* `resources/`:
+  * `resources/obscura_cheat_sheet.md` — CLI & CDP (Playwright/Puppeteer) reference for **Obscura**.
   * `resources/was_planning_and_checklist.md` — Templates for `was_test_plan.md` and `was_test_checklist.md`.
-  * `resources/agent_browser_cheat_sheet.md` — Quick CLI reference for operating `agent-browser`.
-  * `resources/owasp_mapping_catalog.md` — Mapping of OWASP Top 10 vulnerabilities to CWEs.
-* `scripts/` — Executable CLI tools & automation helpers:
-  * `scripts/parse_context.py` — Ingests context file, normalizes target info, and initializes session workspace.
-  * `scripts/validate_results.py` — Verifies that `artifacts/results.json` complies strictly with the schema.
-* `skills/` — Domain-specific web security testing guides:
-  * `skills/web-recon-and-crawler.md` — Dynamic crawling and API endpoint interception.
-  * `skills/xss-and-injection-testing.md` — Cross-site scripting and input validation testing.
-  * `skills/auth-and-session-security.md` — Form logins, session cookies, and IDOR testing.
-  * `skills/headers-and-misconfigurations.md` — HTTP security headers and CORS analysis.
+  * `resources/owasp_mapping_catalog.md` — OWASP Top 10 to CWE mapping.
+* `scripts/`:
+  * `scripts/parse_context.py` — Normalizes context, creates `./session-<runId>/`, `coverage_plan.json`, `was_test_plan.md`, and `was_test_checklist.md`.
+  * `scripts/verify_was_coverage.py` — Hard gate verifying 100% of `domain_checks` and `endpoint_checks` reached terminal status with evidence.
+  * `scripts/validate_results.py` — Validates `artifacts/results.json` against the vulnerability schema.
+* `skills/` — **ALL offensive & OWASP domains MUST be executed exhaustively**:
+  * `skills/hunt-offensive-mindset.md` — Red-team anti-throttling discipline, "Stop at PoC" rule, and sister-endpoint pivoting.
+  * `skills/web-recon-and-crawler.md` — Obscura crawling, SPA/JS/source-map mining, shadow APIs, and `robots.txt` probing.
+  * `skills/xss-and-injection-testing.md` — XSS/DOM XSS, 12-class SQLi/NoSQLi, SSTI, RCE, LFI, XXE, SSRF, deserialization, and file upload.
+  * `skills/auth-and-session-security.md` — Obscura session persistence, 12-class auth bypass, IDOR/BOLA, BFLA, JWT, OAuth/SAML, ATO/MFA, CSRF.
+  * `skills/headers-and-misconfigurations.md` — Security headers, CORS, cache poisoning, HTTP smuggling, host-header attacks, and exposed `.env`/`.git`.
+  * `skills/hunt-business-logic-and-races.md` — Numeric/price tampering, workflow step skipping, TOCTOU race conditions, and exceptional conditions.
+  * `skills/hunt-graphql-grpc-and-websockets.md` — GraphQL introspection/batching/BOLA, gRPC reflection, and WebSocket CSWSH/injection.
+  * `skills/hunt-frameworks-and-ai-apps.md` — Next.js, Node prototype pollution, Laravel, Spring Boot, ASP.NET, and LLM/RAG prompt/tool/tenant leaks.
 
 ---
 
 ## Operational Workflow
 
 ### Step 1: Session Initialization & Context Ingestion
-1. **Identify the Input Context File**:
-   - The execution context file is specified in the task prompt (e.g. `context.json` or `context-<runId>.json`).
-2. **Execute the Context Parser**:
+1. Execute the context parser:
    ```bash
    python3 scripts/parse_context.py <path_to_context_file>
    ```
-   This script parses `target_url`, `orgId`, `runId`, `pentestId`, credentials, `instructions`, and initializes `./session-<runId>/`.
-3. **Initialize Test Plan**:
-   Review `resources/was_planning_and_checklist.md` and initialize `was_test_plan.md` and `was_test_checklist.md`.
-4. **Review Custom Instructions (if provided)**:
-   If `instructions` are present in `normalized_context.json`, carefully review and incorporate them into `was_test_plan.md`. The user may specify specific endpoints, roles, test accounts, high-priority vulnerabilities, or areas/paths to focus on or avoid. Always prioritize user instructions during testing.
+   This creates `./session-<runId>/normalized_context.json`, `coverage_plan.json`, `was_test_plan.md`, and `was_test_checklist.md`.
+2. Review `instructions` in `normalized_context.json` (if present) and incorporate any user-specified endpoints, roles, or focus areas into `was_test_plan.md`.
+3. Consult `resources/obscura_cheat_sheet.md` for Obscura CLI and CDP usage.
 
----
+### Step 2: Exhaustive Reconnaissance & Endpoint Mapping (Obscura)
+Follow `skills/web-recon-and-crawler.md`:
+1. Use `obscura fetch <TARGET_URL> --dump html|links|assets --wait-until networkidle2` (add `--allow-private-network` for localhost/RFC1918 targets, `--stealth` for WAF/anti-bot resilience, `--storage-dir ./session-<runId>/obscura_storage` for persistent state).
+2. Start `obscura serve --port 9222` (or connect Playwright/Puppeteer via `ws://127.0.0.1:9222`) to crawl SPAs, click interactive elements, intercept all XHR/Fetch/GraphQL network traffic, and inspect response headers.
+3. Authenticate if credentials are provided (`skills/auth-and-session-security.md`), then re-crawl **all** authenticated routes and role-restricted views.
+4. Populate **every** discovered route, form, and API endpoint into `endpoint_checks` in `./session-<runId>/coverage_plan.json`.
 
-### Step 2: Target Reconnaissance & Dynamic Discovery
-1. **Launch `agent-browser` and Render Target**:
+### Step 3: Per-Endpoint & Per-Domain Vulnerability Assessment
+Execute **all guides** in `skills/` across **every** discovered endpoint in `coverage_plan.json` (consult `skills/hunt-offensive-mindset.md` throughout):
+1. **Input Validation & Injection (`skills/xss-and-injection-testing.md`):** Test every input, query param, upload, and JSON/XML body for XSS/DOM XSS, 12-class SQLi/NoSQLi, SSTI, RCE, LFI, XXE, SSRF, and deserialization.
+2. **Auth, Session & Identity (`skills/auth-and-session-security.md`):** Audit cookie flags (`obscura fetch --dump cookies`), 12-class auth bypasses, IDOR/BOLA, BFLA, JWT, OAuth/SAML, ATO/MFA, CSRF, and logout invalidation.
+3. **Headers, Cache, Smuggling & Misconfigs (`skills/headers-and-misconfigurations.md`):** Inspect response headers via Obscura CDP, test CORS reflection, cache poisoning, HTTP smuggling, host-header attacks, and `.env`/`.git`/Swagger/source maps.
+4. **Business Logic, Races & Modern APIs (`skills/hunt-business-logic-and-races.md`, `skills/hunt-graphql-grpc-and-websockets.md`):** Test numeric/workflow tampering, parallel TOCTOU races, GraphQL/gRPC, and WebSockets.
+5. **Framework & AI/LLM Surfaces (`skills/hunt-frameworks-and-ai-apps.md`):** Run targeted checks for detected frameworks (Next.js, Node, Laravel, Spring Boot, ASP.NET) and any AI/RAG endpoints.
+6. **Optional Nuclei Pre-Scan:** If available, run `nuclei -u <TARGET_URL> -jsonl -silent -o ./session-<runId>/nuclei_findings.jsonl` and independently verify every hit in Obscura.
+7. Update each entry in `endpoint_checks` and `domain_checks` in `coverage_plan.json` with terminal `status` and concrete `evidence`.
+
+### Step 4: False-Positive Elimination & Coverage Gate
+1. Confirm real exploitability (check CSP nonces/sanitization, auth boundaries, and impact) and assign a deterministic `universal_vuln_id` (`<vulnerability-type>:<target-host>:<path-or-param>`).
+2. Run the mandatory coverage gate before generating output:
    ```bash
-   agent-browser open <TARGET_URL>
-   agent-browser wait 2000
-   agent-browser snapshot -i
+   python3 scripts/verify_was_coverage.py ./session-<runId>/coverage_plan.json
    ```
-2. **Authenticate (if credentials provided)**:
-   If credentials exist in `context.json`, navigate to the login form, fill username and password fields, submit, and confirm authenticated state.
-3. **Crawl & Enumerate Endpoints**:
-   - Navigate primary routes, buttons, and menus using `agent-browser click @ref`.
-   - Review captured API traffic:
-     ```bash
-     agent-browser network requests
-     ```
-   - Record discovered endpoints, parameters, and forms in your checklist.
+   Do **not** proceed to Step 5 until `verify_was_coverage.py` exits with code `0`.
 
----
-
-### Step 3: Vulnerability Assessment & Verification
-1. **Input Validation (XSS & Injection)**:
-   - Identify text fields, search queries, and comment boxes.
-   - Inject probe tags and inspect whether input is reflected unencoded in the live DOM snapshot.
-2. **Security Headers & Cookie Flags**:
-   - Run `agent-browser cookies get` to check `HttpOnly`, `Secure`, and `SameSite` flags.
-   - Inspect response headers for missing anti-clickjacking (`X-Frame-Options` / CSP) and MIME sniffing protections.
-3. **CORS & Access Control**:
-   - Verify whether arbitrary cross-origin requests are accepted with credentials.
-4. **Nuclei Automated Pre-Scan (if applicable)**:
-   If high-level CVE or template scanning is desired:
-   ```bash
-   nuclei -u <TARGET_URL> -jsonl -silent -o nuclei_findings.jsonl
-   ```
-   Triage any discovered findings and verify exploitability.
-
----
-
-### Step 4: False-Positive Elimination & Validation
-Before recording any vulnerability:
-1. Verify that the issue is genuinely exploitable and not merely a theoretical observation.
-2. Confirm that compensating controls (such as strict CSP nonces or WAF blocks) do not neutralize the attack vector.
-3. Formulate a deterministic `universal_vuln_id` formatted as `<vulnerability-type>:<target-host>:<path-or-param>`.
-
----
-
-### Step 5: Report Generation & Verification
-1. Save all verified findings to `artifacts/results.json` adhering to the required structure:
-   ```json
-   {
-     "results": [
-       ...
-     ]
-   }
-   ```
-   *(If no vulnerabilities are confirmed, output `{ "results": [] }`)*.
-2. **Validate Findings Schema**:
+### Step 5: Report Generation & Schema Validation
+1. Save all verified findings to `artifacts/results.json` formatted strictly as `{ "results": [...] }` matching `schema/was_vulnerability_schema.md`.
+2. Validate the output:
    ```bash
    python3 scripts/validate_results.py artifacts/results.json
    ```
-   Ensure validation exits with code 0 (`[PASSED]`).
-
+   Ensure validation exits with code `0` (`[PASSED]`).

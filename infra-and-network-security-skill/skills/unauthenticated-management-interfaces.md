@@ -55,3 +55,11 @@ Act as an **Appliance & Remote Management Auditor**. Systematically assess out-o
 2. **Known Authentication Flaws & Path Traversals**:
    - Inspect exact version against known remote pre-auth CVEs (e.g. Citrix Bleed CVE-2023-4966, FortiOS pre-auth bypass CVE-2022-40684).
    - Only report if specific pre-auth endpoint is responsive and verifies the vulnerable version condition.
+
+---
+
+## 5. CI/CD, Artifact Registries & DevOps Consoles (Adapted from `hunt-cicd`)
+- **Jenkins (`8080`, `8443`):** Check unauthenticated `/`, `/script` (RCE), `/asynchPeople` (user enum), `/api/json`.
+- **GitLab / Gitea:** Check `/explore`, `/api/v4/projects`, and open self-registration (`/users/sign_up`).
+- **ArgoCD / Harbor / Nexus / Artifactory:** Check unauthenticated UI/API (`/api/v1/applications`, `/api/v2.0/projects`, `/service/rest/v1/repositories`) for anonymous artifact/secret access.
+- **vCenter / VPN Gateways (`vmware-vcenter-attack`, `enterprise-vpn-attack`):** Check `/ui/`, `/sdk/`, `/remote/fgt_lang` (Fortinet), `/dana-na/` (Ivanti), `/global-protect/` (Palo Alto) for exposed management planes, SAML/config leaks, and pre-auth CVEs.

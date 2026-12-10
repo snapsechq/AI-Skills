@@ -41,6 +41,7 @@ def validate_results_file(file_path):
         return True, ["Zero findings reported. Schema valid."]
 
     errors = []
+    seen_ids = set()
     for idx, item in enumerate(results):
         prefix = f"Finding [{idx}] ({item.get('title', 'Untitled')}):"
         if not isinstance(item, dict):
@@ -50,8 +51,15 @@ def validate_results_file(file_path):
         # Check required fields
         required_fields = ["orgId", "pentestId", "title", "description", "steps_to_reproduce", "impact", "severity", "universal_vuln_id", "asset", "cwe"]
         for rf in required_fields:
-            if rf not in item or item[rf] is None or item[rf] == "":
+            val = item.get(rf)
+            if rf not in item or val is None or (isinstance(val, str) and not val.strip()):
                 errors.append(f"{prefix} missing or empty required field '{rf}'")
+
+        uvid = str(item.get("universal_vuln_id") or "").strip()
+        if uvid in seen_ids:
+            errors.append(f"{prefix} duplicate 'universal_vuln_id' detected: '{uvid}'")
+        elif uvid:
+            seen_ids.add(uvid)
 
         # Severity check
         sev = (item.get("severity") or "").lower()

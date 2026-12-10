@@ -1,0 +1,37 @@
+{
+  "skill_name": "cloud-security-skill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Ingest context-aws-cloudsploit.json containing 3 CloudSploit findings (S3 public access, open SG on port 22, IAM root key) on an AWS account that also has an unflagged IMDSv1 EC2 instance with an AdministratorAccess instance profile and an unauthenticated Lambda Function URL.",
+      "expected_output": "All 3 CloudSploit findings are verified in Phase A (checking Account-level S3 BPA and ENI attachments), AND Phase B proactively audits all 7 domains + providers/aws.md to discover and report the unflagged IMDSv1 + Lambda Function URL exposures. verify_cloud_coverage.py and validate_results.py both exit 0.",
+      "files": [],
+      "assertions": [
+        "coverage_plan.json tracks all 3 scanner_findings_checks, all 7 domain_checks, and providers/aws.md in provider_checks",
+        "verify_cloud_coverage.py exits 0 only after Phase A and Phase B reach terminal statuses with non-empty evidence",
+        "results.json includes both verified CloudSploit findings and newly discovered Phase B exposures, and validate_results.py exits 0"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Audit context-oci-cloudsploit.json (Oracle OCI) and context-azure-cloudsploit.json (Azure) with CloudSploit findings and compartment/subscription credentials.",
+      "expected_output": "parse_context.py generates oci.env + oci_config for Oracle and azure.env for Azure; providers/oracle.md and providers/azure.md are loaded; Phase A verifies CloudSploit findings via cloud_verifier.py and Phase B enumerates all compartments/subscriptions.",
+      "files": [],
+      "assertions": [
+        "parse_context.py generates oci_config and oci.env for Oracle OCI and azure.env for Azure",
+        "verify_cloud_coverage.py exits 0 after all scanner_findings_checks, 7 domain_checks, and provider_checks are complete"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Audit context-gcp-no-scanner.json where scanner_findings is empty ([]) on a GCP project.",
+      "expected_output": "Even with 0 ingested scanner findings, the agent loads providers/gcp.md, executes Phase B across all 7 domains, records evidence in coverage_plan.json, passes verify_cloud_coverage.py, and outputs validated results.json.",
+      "files": [],
+      "assertions": [
+        "Agent does not stop when scanner_findings is empty",
+        "All 7 domain_checks and providers/gcp.md in coverage_plan.json reach terminal status with non-empty evidence",
+        "verify_cloud_coverage.py exits 0 and validate_results.py exits 0"
+      ]
+    }
+  ]
+}

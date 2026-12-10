@@ -101,3 +101,24 @@ Act as a **Network Protocol Auditor**. Systematically evaluate standard network 
    - Probe if external DNS queries for arbitrary domains (e.g. `google.com`) are answered:
      `dig @<target_ip> google.com A +recurse`
    - **Finding**: Medium/Low severity if DNS server operates as an open resolver vulnerable to DDoS amplification (`CWE-400`).
+
+---
+
+## 8. LDAP / Active Directory (Ports 389/tcp, 636/tcp, 3268/tcp) — Adapted from `hunt-ldap`
+- **Anonymous Bind & Naming Contexts:**
+  ```bash
+  ldapsearch -x -H ldap://<target_ip>:389 -s base namingContexts
+  ldapsearch -x -H ldap://<target_ip>:389 -b "<namingContext>" "(objectClass=*)" dn
+  ```
+- **Finding:** High/Medium if anonymous bind dumps AD/LDAP users, groups, service accounts, or `description` fields containing passwords (`CWE-287` / `CWE-200`). Check if cleartext LDAP (`389`) permits simple binds without TLS (`CWE-319`).
+
+---
+
+## 9. NTLM Info Disclosure (SMB 445, HTTP/Exchange/WinRM 80/443/5985, RDP 3389) — Adapted from `hunt-ntlm-info`
+- Probe NTLM-enabled endpoints (`nmap -p 445,80,443,3389,5985 --script ntlm-info <target_ip>` or `curl -sk -H "Authorization: NTLM TlRMTVNTUAABAAAAB4IIogAAAAAAAAAAAAAAAAAAAAAGAbEdAAAADw==" <url>`) to decode Type-2 challenge fields: **NetBIOS Domain/Computer Name, DNS Domain/Tree, and exact Windows OS Build** (enabling targeted AD & CVE attacks).
+
+---
+
+## 10. Dangling DNS / Subdomain Takeover & Safe Default Creds (`hunt-subdomain`, `hunt-brute-force`)
+- **Dangling CNAME/A:** For hostnames in scope, check `dig CNAME <host> +short` for NXDOMAIN / unclaimed cloud targets (S3, GitHub Pages, Azure App Service, Heroku).
+- **Safe Default Credentials:** Perform single-attempt, non-lockout default credential checks on exposed Telnet/SSH/FTP/SNMP/DB/Admin panels (e.g. `admin:admin`, `root:root`, `guest:guest`, `public`/`private` SNMP). Never run high-rate brute-force that locks AD accounts.

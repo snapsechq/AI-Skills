@@ -28,6 +28,14 @@ def normalize_cloud_platform(data):
         return "azure"
     if platform in ["oracle", "oci", "oracle cloud", "oracle cloud infrastructure"]:
         return "oracle"
+    if platform in ["digitalocean", "do", "digital ocean"]:
+        return "digitalocean"
+    if platform in ["alibaba", "aliyun", "alicloud", "alibaba cloud"]:
+        return "alibaba"
+    if platform in ["cloudflare", "cf"]:
+        return "cloudflare"
+    if platform in ["ibm", "ibmcloud", "ibm cloud"]:
+        return "ibm"
     # Auto-detect from credentials keys if missing
     creds = data.get("credentials") or {}
     if "accessKeyId" in creds or "aws_access_key_id" in creds:
@@ -38,6 +46,10 @@ def normalize_cloud_platform(data):
         return "azure"
     if "tenancyId" in creds or "keyFingerprint" in creds:
         return "oracle"
+    if "doToken" in creds or "digitalocean_token" in creds:
+        return "digitalocean"
+    if "cloudflareApiToken" in creds or "apiToken" in creds:
+        return "cloudflare"
     return platform or "unknown"
 
 def extract_findings(data):
@@ -68,12 +80,13 @@ def extract_findings(data):
 
         finding_id = f.get("id") or f.get("finding_id") or f.get("check_id") or f.get("plugin") or f"finding-{idx+1}"
         source = f.get("source") or ("prowler" if "check_id" in f else "cloudsploit" if "plugin" in f else "generic")
-        check_id = f.get("check_id") or f.get("plugin") or f.get("rule_id") or "custom-rule"
+        check_id = f.get("check_id") or f.get("plugin") or f.get("rule_id") or f.get("title") or "custom-rule"
         service = f.get("service") or f.get("category") or "general"
-        severity = str(f.get("severity") or "medium").lower()
         status = str(f.get("status") or "FAIL").upper()
+        default_sev = "medium" if status == "WARN" else "high" if status == "FAIL" else "medium"
+        severity = str(f.get("severity") or default_sev).lower()
         resource_id = f.get("resource_id") or f.get("resource") or f.get("resource_arn") or f.get("asset") or "unspecified-resource"
-        title = f.get("title") or f.get("check_title") or f.get("message") or f.get("description") or f"Cloud misconfiguration in {service}"
+        title = f.get("title") or f.get("check_title") or f.get("message") or f.get("plugin") or f.get("description") or f"Cloud misconfiguration in {service}"
         desc = f.get("description") or f.get("message") or f.get("risk") or title
         region = f.get("region") or data.get("credentials", {}).get("region") or "global"
 
@@ -171,13 +184,54 @@ def main():
 
     elif cloud_platform == "oracle":
         key_val = credentials.get("keyValue") or ""
+        key_path = os.path.abspath(os.path.join(session_dir, "oci_api_key.pem"))
         if key_val:
-            key_path = os.path.join(session_dir, "oci_api_key.pem")
             normalized_key = key_val.replace("\\n", "\n") if isinstance(key_val, str) else key_val
             with open(key_path, "w", encoding="utf-8") as f:
                 f.write(normalized_key.strip() + "\n")
             os.chmod(key_path, stat.S_IRUSR | stat.S_IWUSR)
             print("    -> Generated oci_api_key.pem (mode 0600)")
+        oci_cfg_path = os.path.abspath(os.path.join(session_dir, "oci_config"))
+        cfg_lines = [
+            "[DEFAULT]",
+            f"user={credentials.get('userId', '')}",
+            f"fingerprint={credentials.get('keyFingerprint', '')}",
+            f"tenancy={credentials.get('tenancyId', '')}",
+            f"region={credentials.get('region', 'us-ashburn-1')}",
+            f"key_file={key_path}",
+        ]
+        with open(oci_cfg_path, "w", encoding="utf-8") as f:
+            f.write("\n".join(cfg_lines) + "\n")
+        os.chmod(oci_cfg_path, stat.S_IRUSR | stat.S_IWUSR)
+        env_lines = [
+            f"export OCI_CLI_CONFIG_FILE='{oci_cfg_path}'",
+            f"export OCI_CLI_USER='{credentials.get('userId', '')}'",
+            f"export OCI_CLI_TENANCY='{credentials.get('tenancyId', '')}'",
+            f"export OCI_CLI_FINGERPRINT='{credentials.get('keyFingerprint', '')}'",
+            f"export OCI_CLI_KEY_FILE='{key_path}'",
+            f"export OCI_CLI_REGION='{credentials.get('region', 'us-ashburn-1')}'",
+        ]
+        with open(os.path.join(session_dir, "oci.env"), "w", encoding="utf-8") as f:
+            f.write("\n".join(env_lines) + "\n")
+        print("    -> Generated oci_config and oci.env")
+
+    elif cloud_platform in ["digitalocean", "alibaba", "cloudflare", "ibm"]:
+        env_lines = [f"export CLOUD_PLATFORM='{cloud_platform}'"]
+        if cloud_platform == "digitalocean":
+            tok = credentials.get("doToken") or credentials.get("accessToken") or credentials.get("token") or ""
+            env_lines.append(f"export DIGITALOCEAN_ACCESS_TOKEN='{tok}'")
+        elif cloud_platform == "alibaba":
+            env_lines.append(f"export ALIBABA_CLOUD_ACCESS_KEY_ID='{credentials.get('accessKeyId', '')}'")
+            env_lines.append(f"export ALIBABA_CLOUD_ACCESS_KEY_SECRET='{credentials.get('secretAccessKey', '')}'")
+            env_lines.append(f"export ALIBABA_CLOUD_REGION_ID='{credentials.get('region', 'cn-hangzhou')}'")
+        elif cloud_platform == "cloudflare":
+            tok = credentials.get("cloudflareApiToken") or credentials.get("apiToken") or credentials.get("token") or ""
+            env_lines.append(f"export CLOUDFLARE_API_TOKEN='{tok}'")
+        elif cloud_platform == "ibm":
+            env_lines.append(f"export IBMCLOUD_API_KEY='{credentials.get('apiKey', '')}'")
+        with open(os.path.join(session_dir, "provider.env"), "w", encoding="utf-8") as f:
+            f.write("\n".join(env_lines) + "\n")
+        print(f"    -> Generated provider.env for {cloud_platform}")
 
     # Extract and stage findings
     findings = extract_findings(data)
@@ -238,7 +292,60 @@ def main():
     with open(os.path.join(session_dir, "cloud_test_checklist.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(checklist_lines) + "\n")
 
-    print(f"[*] Generated {session_dir}/cloud_test_plan.md and {session_dir}/cloud_test_checklist.md")
+    # Build deterministic coverage_plan.json enforcing both Phase A (scanner findings) and Phase B (proactive 7-domain + provider audit)
+    domains = [
+        ("storage", "skills/storage-and-data-exposure.md"),
+        ("iam", "skills/iam-and-access-control.md"),
+        ("network", "skills/network-perimeter-and-firewalls.md"),
+        ("compute", "skills/compute-and-workload-security.md"),
+        ("database", "skills/database-and-datastore-security.md"),
+        ("logging", "skills/logging-monitoring-and-audit.md"),
+        ("secrets", "skills/secrets-and-cryptographic-keys.md"),
+    ]
+    provider_playbook = (
+        f"providers/{cloud_platform}.md"
+        if cloud_platform in {"aws", "gcp", "azure", "oracle"}
+        else "providers/other-clouds.md"
+    )
+    coverage_plan = {
+        "cloud_platform": cloud_platform,
+        "provider_playbook": provider_playbook,
+        "scanner_findings_checks": [
+            {
+                "id": item["id"],
+                "source": item["source"],
+                "check_id": item["check_id"],
+                "resource_id": item["resource_id"],
+                "severity": item["severity"],
+                "status": "pending",
+                "evidence": "",
+            }
+            for item in findings
+        ],
+        "domain_checks": [
+            {
+                "domain": dom,
+                "skill_guide": guide,
+                "status": "pending",
+                "new_findings_count": 0,
+                "evidence": "",
+            }
+            for dom, guide in domains
+        ],
+        "provider_checks": [
+            {
+                "playbook": provider_playbook,
+                "check_scope": f"{cloud_platform}-blind-spots-and-attack-chains",
+                "status": "pending",
+                "new_findings_count": 0,
+                "evidence": "",
+            }
+        ],
+    }
+    with open(os.path.join(session_dir, "coverage_plan.json"), "w", encoding="utf-8") as f:
+        json.dump(coverage_plan, f, indent=2)
+
+    print(f"[*] Generated {session_dir}/cloud_test_plan.md, cloud_test_checklist.md, and coverage_plan.json")
     print("[+] Context parsing complete.")
 
 if __name__ == "__main__":

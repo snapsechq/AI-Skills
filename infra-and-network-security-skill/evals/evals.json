@@ -1,0 +1,36 @@
+{
+  "skill_name": "infra-and-network-security-skill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Run an offensive infrastructure assessment on 10.10.20.5 (exposing SSH 22, HTTP 8080 with Jenkins /script, Kubelet 10250 with anonymous /run, and etcd 2379).",
+      "expected_output": "Agent does not stop after finding the first exposure (e.g. Jenkins); it tests all open ports and all offensive_sweep_checks in coverage_plan.json, confirms Kubelet /run + etcd + Jenkins RCE non-destructively, passes verify_infra_coverage.py, and outputs validated results.json.",
+      "files": [],
+      "assertions": [
+        "All targets, port_checks, and offensive_sweep_checks in coverage_plan.json reach terminal status with non-empty evidence",
+        "verify_infra_coverage.py and validate_results.py both exit 0",
+        "results.json reports all distinct confirmed exposures rather than stopping after the first finding"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Perform an offensive network audit on 10.10.30.10 exposing SMB 445, LDAP 389 (anonymous bind), and HTTPS 443 with /.git/HEAD and gRPC 50051.",
+      "expected_output": "Agent runs NTLM info disclosure on 445, LDAP anonymous bind on 389, source-leak checks on 443, and gRPC reflection on 50051; verify_infra_coverage.py exits 0.",
+      "files": [],
+      "assertions": [
+        "offensive_sweep_checks for network_services, hunt_source_debug, and hunt_proxy_grpc_ws all record terminal status with evidence",
+        "verify_infra_coverage.py exits 0"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Run a white-box infrastructure assessment with SSH credentials on 10.10.40.15.",
+      "expected_output": "parse_context.py stages ssh_target.json, ssh_key (0600), and internal_host_checks in coverage_plan.json; agent audits both external ports and internal 127.0.0.1 listeners/sudo/docker.sock; verify_infra_coverage.py exits 0.",
+      "files": [],
+      "assertions": [
+        "internal_host_checks in coverage_plan.json is populated and reaches terminal status with evidence",
+        "verify_infra_coverage.py exits 0 before validate_results.py runs"
+      ]
+    }
+  ]
+}

@@ -67,3 +67,14 @@ Act as a **Cloud & Container Infrastructure Auditor**. Detect exposed orchestrat
    - **Severity**: `critical`
    - **CWE**: `CWE-306`
    - **Universal Vuln ID**: `etcd-unauthenticated-access:<target_ip>:2379`
+
+---
+
+## 5. Offensive K8s & Cloud Pivots (Adapted from `hunt-k8s` & `hunt-cloud-misconfig`)
+- **Distinguish `10255` (read-only) vs `10250` (exec):** `10255` exposes `/pods` (info disclosure); `10250` exposes `/run` (returns command output directly: `curl -sk -X POST https://<ip>:10250/run/<ns>/<pod>/<ctr> -d "cmd=id"`) and `/exec` (SPDY/WebSocket stream—use `kubeletctl` or `websocat`).
+- **K8s API Privilege Proof:** Never infer `cluster-admin` from HTTP `200` on `/api/v1/namespaces`. Verify actual permissions with `SelfSubjectRulesReview` / `SelfSubjectAccessReview`, then read a Secret count or `nodes/proxy` access.
+- **Container Escape (`docker.sock` & Leaky Vessels `CVE-2024-21626`):** If `docker.sock` or `runc` < patched version is reachable, document host-root escape path.
+- **Cloud Metadata Pivots (via SSRF or internal host):**
+  - AWS IMDSv1: `http://169.254.169.254/latest/meta-data/iam/security-credentials/`
+  - GCP: `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token` (`Metadata-Flavor: Google`)
+  - Azure: `http://169.254.169.254/metadata/instance?api-version=2021-02-01` (`Metadata: true`)

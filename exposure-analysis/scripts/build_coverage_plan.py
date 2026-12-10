@@ -20,7 +20,7 @@ def _required_skills_for_asset(asset):
     skills = set()
 
     if atype == "subdomain":
-        skills.update(["dns-analysis.md", "wayback_analysis.md"])
+        skills.update(["dns-analysis.md", "wayback_analysis.md", "email-security.md"])
         status = props.get("subdomain_status", "live")
         if status != "dead":
             skills.update([
@@ -29,13 +29,23 @@ def _required_skills_for_asset(asset):
                 "saas-bi-exposure.md",
                 "leaked-files.md",
                 "api-exposures.md",
+                "shadow-api-discovery.md",
                 "js-analysis.md",
                 "existing-control-coverage.md",
                 "zero-trust-analysis.md",
                 "tls-network-security.md",
+                "cloud-misconfig.md",
+                "cicd-registry-exposure.md",
+                "vpn-gateway-exposure.md",
+                "technology-specific-recon.md",
             ])
     elif atype == "ip":
-        skills.update(["port-analysis.md", "zero-trust-analysis.md", "existing-control-coverage.md"])
+        skills.update([
+            "port-analysis.md",
+            "zero-trust-analysis.md",
+            "existing-control-coverage.md",
+            "tls-network-security.md",
+        ])
     elif atype == "port":
         port_str = str(asset.get("value", "")).strip()
         service = str(props.get("port_service", "")).lower()
@@ -47,7 +57,11 @@ def _required_skills_for_asset(asset):
                 "saas-bi-exposure.md",
                 "leaked-files.md",
                 "api-exposures.md",
+                "shadow-api-discovery.md",
+                "cicd-registry-exposure.md",
+                "vpn-gateway-exposure.md",
                 "existing-control-coverage.md",
+                "technology-specific-recon.md",
             ])
         if port_str in {"443", "8443", "636", "993", "995"} or "ssl" in service or "tls" in service:
             skills.add("tls-network-security.md")
@@ -60,15 +74,30 @@ def _required_skills_for_asset(asset):
             "saas-bi-exposure.md",
             "leaked-files.md",
             "api-exposures.md",
+            "shadow-api-discovery.md",
             "js-analysis.md",
             "existing-control-coverage.md",
+            "zero-trust-analysis.md",
+            "tls-network-security.md",
+            "cloud-misconfig.md",
+            "cicd-registry-exposure.md",
+            "vpn-gateway-exposure.md",
+            "technology-specific-recon.md",
         ])
     elif atype == "api":
-        skills.update(["api-exposures.md", "shadow-api-discovery.md", "existing-control-coverage.md"])
+        skills.update([
+            "api-exposures.md",
+            "shadow-api-discovery.md",
+            "auth-sso-exposure.md",
+            "leaked-files.md",
+            "existing-control-coverage.md",
+            "zero-trust-analysis.md",
+            "cloud-misconfig.md",
+        ])
     elif atype == "technology":
         skills.add("technology-specific-recon.md")
     elif atype == "dns":
-        skills.update(["dns-analysis.md", "email-security.md"])
+        skills.update(["dns-analysis.md", "email-security.md", "cloud-misconfig.md"])
     elif atype == "certificate":
         skills.add("tls-network-security.md")
 
@@ -93,14 +122,25 @@ def build_plan(session_dir):
             existing_exposures = json.load(f)
 
     asset_entries = []
+    total_skill_checks = 0
     for idx, asset in enumerate(assets):
+        req_skills = _required_skills_for_asset(asset)
+        total_skill_checks += len(req_skills)
         asset_entries.append({
             "id": f"asset-{idx}",
             "type": asset.get("type", "unknown"),
             "value": asset.get("value"),
             "subdomain": asset.get("subdomain"),
             "ip": asset.get("ip"),
-            "required_skills": _required_skills_for_asset(asset),
+            "required_skills": req_skills,
+            "skill_checks": {
+                skill: {
+                    "status": "pending",
+                    "findings_count": 0,
+                    "evidence": "",
+                }
+                for skill in req_skills
+            },
             "status": "pending",
             "notes": "",
         })
@@ -121,6 +161,7 @@ def build_plan(session_dir):
 
     plan = {
         "total_assets": len(asset_entries),
+        "total_skill_checks": total_skill_checks,
         "total_existing_exposures": len(exposure_entries),
         "assets": asset_entries,
         "existing_exposures": exposure_entries,
@@ -132,6 +173,7 @@ def build_plan(session_dir):
 
     print(f"[+] Coverage plan created: {plan_json}")
     print(f"    - Total assets tracked: {len(asset_entries)}")
+    print(f"    - Total per-asset skill checks tracked: {total_skill_checks}")
     print(f"    - Total existing exposures tracked: {len(exposure_entries)}")
     return plan
 

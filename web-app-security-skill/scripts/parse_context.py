@@ -45,7 +45,7 @@ def parse_context(context_path):
         print("[parse_context] Warning: No target URL identified in context.", file=sys.stderr)
 
     credentials = ctx.get("credentials") or pentest_config.get("credentials") or {}
-    scope = ctx.get("scope") or [target_url] if target_url else []
+    scope = ctx.get("scope") or ([target_url] if target_url else [])
     instructions = (
         ctx.get("instructions")
         or pentest_config.get("instructions")
@@ -73,7 +73,78 @@ def parse_context(context_path):
     with open(staged_context_file, "w", encoding="utf-8") as f:
         json.dump(normalized_info, f, indent=2)
 
-    print(f"[parse_context] Staged normalized context to {staged_context_file}")
+    # Generate coverage_plan.json enforcing 100% domain + endpoint coverage
+    domains = [
+        ("recon", "skills/web-recon-and-crawler.md"),
+        ("injection", "skills/xss-and-injection-testing.md"),
+        ("auth_session", "skills/auth-and-session-security.md"),
+        ("headers_misconfig", "skills/headers-and-misconfigurations.md"),
+        ("business_logic_races", "skills/hunt-business-logic-and-races.md"),
+        ("graphql_grpc_ws", "skills/hunt-graphql-grpc-and-websockets.md"),
+        ("frameworks_ai", "skills/hunt-frameworks-and-ai-apps.md"),
+    ]
+    coverage_plan = {
+        "target_url": target_url,
+        "scope": scope,
+        "domain_checks": [
+            {
+                "domain": dom,
+                "skill_guide": guide,
+                "status": "pending",
+                "findings_count": 0,
+                "evidence": "",
+            }
+            for dom, guide in domains
+        ],
+        "endpoint_checks": (
+            [
+                {
+                    "endpoint": target_url,
+                    "method": "GET",
+                    "status": "pending",
+                    "findings_count": 0,
+                    "evidence": "",
+                }
+            ]
+            if target_url
+            else []
+        ),
+    }
+    with open(os.path.join(session_dir, "coverage_plan.json"), "w", encoding="utf-8") as f:
+        json.dump(coverage_plan, f, indent=2)
+
+    # Initialize was_test_plan.md & was_test_checklist.md
+    plan_md = f"""# Web Application Security Test Plan
+- **Run ID**: {run_id}
+- **Org ID**: {org_id}
+- **Pentest ID**: {pentest_id}
+- **Target URL**: {target_url}
+- **Scope**: {json.dumps(scope)}
+- **Custom Instructions**: {instructions or "None"}
+
+## Objectives
+1. Crawl all routes, forms, JS bundles, and APIs using Obscura (`obscura fetch`, `obscura scrape`, `obscura serve` + CDP).
+2. Populate every discovered endpoint into `coverage_plan.json` (`endpoint_checks`).
+3. Test every endpoint across all 4 OWASP domains (no sampling, no shortcuts).
+4. Pass `python3 scripts/verify_was_coverage.py {session_dir}/coverage_plan.json` before output validation.
+"""
+    with open(os.path.join(session_dir, "was_test_plan.md"), "w", encoding="utf-8") as f:
+        f.write(plan_md)
+
+    checklist_md = f"""# Web Application Assessment Checklist
+- [ ] Verify target accessibility with `obscura fetch {target_url or '<TARGET_URL>'} --dump html --wait-until networkidle2`
+- [ ] Crawl all SPA routes, forms, and APIs via `obscura serve` + CDP and register them in `coverage_plan.json`
+- [ ] Execute `skills/web-recon-and-crawler.md`
+- [ ] Execute `skills/xss-and-injection-testing.md` across every endpoint
+- [ ] Execute `skills/auth-and-session-security.md` across every endpoint
+- [ ] Execute `skills/headers-and-misconfigurations.md` across every endpoint
+- [ ] Pass `python3 scripts/verify_was_coverage.py {session_dir}/coverage_plan.json`
+- [ ] Output `artifacts/results.json` and pass `python3 scripts/validate_results.py artifacts/results.json`
+"""
+    with open(os.path.join(session_dir, "was_test_checklist.md"), "w", encoding="utf-8") as f:
+        f.write(checklist_md)
+
+    print(f"[parse_context] Staged normalized context, coverage_plan.json, was_test_plan.md, and was_test_checklist.md in {session_dir}")
     print(f"[parse_context] Target URL: {target_url}")
     print(f"[parse_context] Run ID: {run_id} | Pentest ID: {pentest_id}")
     return normalized_info

@@ -1,23 +1,32 @@
-# HTTP Security Headers & Cross-Origin Configuration
+# HTTP Security Headers, CORS & Misconfigurations (Obscura)
 
-This guide details inspecting HTTP response headers and CORS configurations.
+Inspect HTTP response headers, cross-origin policies, and exposed sensitive artifacts across **every** discovered route and API endpoint.
 
-## 1. Inspecting HTTP Response Headers
-Inspect server responses captured during navigation:
-```bash
-agent-browser network requests
-```
-Verify the presence and configuration of key security headers:
-* **`Content-Security-Policy` (CSP)**: Restricts sources for scripts, styles, and frames.
-* **`X-Frame-Options`**: Prevents clickjacking (`DENY` or `SAMEORIGIN`).
-* **`X-Content-Type-Options`**: Must be set to `nosniff` to avoid MIME sniffing attacks.
-* **`Strict-Transport-Security` (HSTS)**: Ensures browsers only use HTTPS (`max-age=31536000; includeSubDomains`).
+## 1. Inspecting HTTP Response Headers via Obscura CDP
+In your `obscura serve` + Playwright/Puppeteer session, inspect `res.headers()` from `page.on('response')` (or `curl -sI <URL>`):
+- **`Content-Security-Policy` (CSP):** Missing, or weak (`unsafe-inline`, `unsafe-eval`, `*`).
+- **`X-Frame-Options` / CSP `frame-ancestors`:** Missing anti-clickjacking protection on sensitive pages.
+- **`X-Content-Type-Options`:** Missing `nosniff`.
+- **`Strict-Transport-Security` (HSTS):** Missing on HTTPS origins.
+- **Information Disclosure Headers:** Verbose `Server`, `X-Powered-By`, or `X-AspNet-Version` headers.
 
 ## 2. Cross-Origin Resource Sharing (CORS) Verification
-Test how the server responds to arbitrary cross-origin requests:
-* Send a request with `Origin: https://attacker.example.com`.
-* Check if the server responds with:
-  * `Access-Control-Allow-Origin: https://attacker.example.com`
-  * `Access-Control-Allow-Credentials: true`
-* This combination allows an attacker's domain to read private response data from the user's session.
+Test both root pages and authenticated API endpoints with arbitrary `Origin` headers:
+```bash
+curl -sI -H "Origin: https://attacker.example.com" -H "Cookie: <SESSION_COOKIE>" <API_ENDPOINT>
+```
+Flag as **High/Medium** if the server reflects `Access-Control-Allow-Origin: https://attacker.example.com` (or `null`) **together with** `Access-Control-Allow-Credentials: true`.
 
+## 3. Exposed Sensitive Files, Debug Endpoints & Stack Traces
+Probe with `obscura fetch` / `obscura scrape` / `curl`:
+- `/.env`, `/.git/HEAD`, `/.git/config`, `/config.json`, `/phpinfo.php`
+- `/swagger-ui.html`, `/openapi.json`, `/api-docs`, `/graphql`
+- `/actuator/env`, `/actuator/heapdump`, `/metrics`, `/debug/vars`
+- JavaScript source maps (`*.js.map`) leaking source code or internal endpoints
+- Malformed input triggers returning full stack traces, DB schemas, or internal file paths.
+
+## 4. Offensive Cache, Smuggling & Host Header Attacks (`hunt-cache-poison`, `hunt-http-smuggling`, `hunt-host-header`, `hunt-clickjacking`)
+- **Web Cache Poisoning (`hunt-cache-poison`):** Probe unkeyed headers (`X-Forwarded-Host`, `X-Forwarded-Scheme`, `X-Host`) with a cache-buster query param (`?cb=123`) to see if poisoned values are reflected and cached (`X-Cache: HIT`).
+- **Host Header Attacks (`hunt-host-header`):** Test `Host: evil.com` and duplicate `Host` headers for password-reset poisoning, cache poisoning, or internal vhost routing bypass.
+- **HTTP Request Smuggling (`hunt-http-smuggling`):** Test non-destructive `CL.TE` / `TE.CL` timing differentials on reverse-proxied targets.
+- **Clickjacking (`hunt-clickjacking`):** Verify whether sensitive state-changing pages (account deletion, 2FA disable, payment) lack both `X-Frame-Options` and CSP `frame-ancestors`.

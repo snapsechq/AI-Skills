@@ -1,6 +1,6 @@
 # Web Application Security Assessment Plan & Checklist
 
-When starting an assessment on a web application, formulate an active test plan (`was_test_plan.md`) and execution checklist (`was_test_checklist.md`) in your working directory.
+When starting an assessment on a web application, formulate an active test plan (`was_test_plan.md`) and execution checklist (`was_test_checklist.md`) in your session directory.
 
 ## 1. Web Application Assessment Plan Template (`was_test_plan.md`)
 
@@ -13,21 +13,21 @@ When starting an assessment on a web application, formulate an active test plan 
 - Authentication Method: <FORM / TOKEN / NONE>
 - Login Endpoint: <LOGIN_URL>
 
-## 2. Assessment Objectives
-1. **Reconnaissance & Surface Mapping**:
-   - Discover routes, navigation links, forms, and client-side routes.
-   - Intercept XHR/Fetch API endpoints via `agent-browser network requests`.
+## 2. Assessment Objectives (Exhaustive — Zero Shortcuts)
+1. **Reconnaissance & Surface Mapping (Obscura)**:
+   - Crawl all routes, navigation links, forms, JS bundles, and source maps via `obscura fetch` / `obscura scrape` / `obscura serve` + CDP.
+   - Intercept XHR/Fetch/GraphQL API endpoints via CDP `page.on('request')`.
 2. **Authentication & Session Analysis**:
-   - Verify cookie flags (`HttpOnly`, `Secure`, `SameSite`).
-   - Test session termination and logout invalidation.
+   - Verify cookie flags (`obscura fetch --dump cookies`) for `HttpOnly`, `Secure`, `SameSite`.
+   - Test IDOR/BOLA, BFLA, CSRF, JWT weaknesses, and logout invalidation.
 3. **Input Validation & Injection Verification**:
-   - Identify input fields (search, comments, user profile, query params).
-   - Test reflection and verify proper encoding or sanitization.
-4. **CORS & HTTP Security Headers**:
-   - Check `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`.
-   - Test CORS Origin reflection.
-5. **Vulnerability Synthesis**:
-   - Validate findings and output strictly to `artifacts/results.json`.
+   - Test every input field, query param, and JSON body field for XSS, SQLi/NoSQLi, SSTI, Command Injection, Path Traversal, and SSRF.
+4. **CORS, Security Headers & Misconfigurations**:
+   - Inspect response headers via Obscura CDP (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `HSTS`).
+   - Test CORS Origin reflection with credentials and probe exposed `.env`/`.git`/Swagger/source maps.
+5. **Coverage Gate & Vulnerability Synthesis**:
+   - Pass `python3 scripts/verify_was_coverage.py ./session-<runId>/coverage_plan.json` (exit 0).
+   - Output validated findings to `artifacts/results.json`.
 ```
 
 ## 2. Web Application Execution Checklist (`was_test_checklist.md`)
@@ -35,18 +35,12 @@ When starting an assessment on a web application, formulate an active test plan 
 ```markdown
 # Web Application Assessment Checklist
 
-- [ ] Target Accessibility: Confirm `agent-browser open <TARGET_URL>` renders successfully.
-- [ ] Authentication: Log in if credentials are provided and verify authenticated session state.
-- [ ] Route Discovery: Explore primary navigation bars, footers, buttons, and dashboard menus.
-- [ ] API Endpoint Enumeration: Review `agent-browser network requests` for hidden REST/GraphQL endpoints.
-- [ ] Form Testing:
-  - [ ] Inspect form inputs via `agent-browser snapshot -i`.
-  - [ ] Test reflected inputs for XSS indicators.
-  - [ ] Test form submission without CSRF tokens.
-- [ ] Security Headers & Cookies:
-  - [ ] Verify `agent-browser cookies get` for `HttpOnly` and `Secure`.
-  - [ ] Inspect response headers for missing anti-clickjacking (`X-Frame-Options` / CSP).
-- [ ] Nuclei Automated Scan (if applicable): Run `nuclei -u <TARGET_URL> -jsonl` and triage findings.
-- [ ] Reporting: Format all verified findings into `artifacts/results.json` and validate using `python3 scripts/validate_results.py`.
+- [ ] Target Accessibility: Confirm `obscura fetch <TARGET_URL> --dump html --wait-until networkidle2` renders successfully.
+- [ ] Authentication: Log in via `obscura serve` + CDP (or `--storage-dir`) if credentials are provided and verify authenticated state.
+- [ ] Exhaustive Route & API Discovery: Map all routes, SPA views, JS bundles, and XHR/Fetch/GraphQL endpoints into `coverage_plan.json`.
+- [ ] Per-Endpoint Injection Testing: Test every form, query param, and API body for XSS, SQLi, SSTI, Command Injection, Path Traversal, and SSRF.
+- [ ] Auth & Access Control Testing: Verify `obscura fetch --dump cookies`, IDOR/BOLA, BFLA, CSRF, and JWT checks.
+- [ ] Headers, CORS & Sensitive Files: Inspect CDP response headers, CORS reflection, and `.env`/`.git`/Swagger/source maps.
+- [ ] Coverage Gate: Run `python3 scripts/verify_was_coverage.py ./session-<runId>/coverage_plan.json` (must exit 0).
+- [ ] Reporting: Save verified findings to `artifacts/results.json` and run `python3 scripts/validate_results.py artifacts/results.json`.
 ```
-

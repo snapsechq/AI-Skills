@@ -11,6 +11,7 @@ import json
 import argparse
 import subprocess
 import urllib.request
+import urllib.parse
 import urllib.error
 import hmac
 import hashlib
@@ -192,11 +193,25 @@ class AwsVerifier:
     def inspect_s3_bucket(self, bucket_name):
         bucket_name = bucket_name.replace("arn:aws:s3:::", "").strip()
         env = self.get_env()
-        # 1. Block Public Access
+        # 1. Account-level Block Public Access (compensating control)
+        account_bpa = {"PublicAccessBlockConfiguration": "Unknown/Unchecked"}
+        out_sts, _, code_sts = run_cmd(["aws", "sts", "get-caller-identity", "--output", "json"], env=env)
+        if code_sts == 0 and out_sts:
+            try:
+                acct_id = json.loads(out_sts).get("Account")
+                if acct_id:
+                    out_abpa, _, code_abpa = run_cmd(["aws", "s3control", "get-public-access-block", "--account-id", acct_id, "--output", "json"], env=env)
+                    if code_abpa == 0 and out_abpa:
+                        account_bpa = json.loads(out_abpa)
+                    else:
+                        account_bpa = {"PublicAccessBlockConfiguration": "Disabled/Missing"}
+            except Exception:
+                pass
+        # 2. Bucket-level Block Public Access
         out_bpa, _, code_bpa = run_cmd(["aws", "s3api", "get-public-access-block", "--bucket", bucket_name, "--output", "json"], env=env)
-        # 2. Bucket ACL
+        # 3. Bucket ACL
         out_acl, _, _ = run_cmd(["aws", "s3api", "get-bucket-acl", "--bucket", bucket_name, "--output", "json"], env=env)
-        # 3. Bucket Policy
+        # 4. Bucket Policy
         out_pol, _, _ = run_cmd(["aws", "s3api", "get-bucket-policy", "--bucket", bucket_name, "--output", "json"], env=env)
 
         # Parse or default
@@ -220,6 +235,7 @@ class AwsVerifier:
 
         return {
             "bucket": bucket_name,
+            "account_public_access_block": account_bpa,
             "public_access_block": bpa_config,
             "acl": acl_config,
             "policy": policy_config,
@@ -340,6 +356,24 @@ class GcpVerifier:
         except Exception as e:
             return {"bucket": bucket_name, "error": str(e)}
 
+    def inspect_firewall_rule(self, rule_name):
+        cmd = ["gcloud", "compute", "firewall-rules", "describe", rule_name, "--format=json"]
+        if self.project_id:
+            cmd.extend(["--project", self.project_id])
+        out, err, code = run_cmd(cmd)
+        if code != 0 or not out:
+            return {"error": err or f"Cannot describe GCP firewall rule {rule_name}"}
+        return json.loads(out)
+
+    def inspect_iam_policy(self, project_id=None):
+        proj = project_id or self.project_id
+        if not proj:
+            return {"error": "Missing GCP project_id"}
+        out, err, code = run_cmd(["gcloud", "projects", "get-iam-policy", proj, "--format=json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot get IAM policy for {proj}"}
+        return json.loads(out)
+
 # ==============================================================================
 # Azure Provider Engine
 # ==============================================================================
@@ -399,6 +433,31 @@ class AzureVerifier:
         except Exception as e:
             return False, {"provider": "azure", "error": str(e)}
 
+    def inspect_storage_account(self, account_name):
+        out, err, code = run_cmd(["az", "storage", "account", "show", "--name", account_name, "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot inspect Azure storage account {account_name}"}
+        data = json.loads(out)
+        return {
+            "storage_account": data.get("name"),
+            "allow_blob_public_access": data.get("allowBlobPublicAccess"),
+            "supports_https_traffic_only": data.get("enableHttpsTrafficOnly"),
+            "minimum_tls_version": data.get("minimumTlsVersion"),
+            "network_rule_set": data.get("networkRuleSet"),
+        }
+
+    def inspect_nsg(self, nsg_name):
+        out, err, code = run_cmd(["az", "network", "nsg", "list", "--query", f"[?name=='{nsg_name}']", "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot inspect Azure NSG {nsg_name}"}
+        return json.loads(out)
+
+    def inspect_rbac(self):
+        out, err, code = run_cmd(["az", "role", "assignment", "list", "--all", "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or "Cannot list Azure role assignments"}
+        return {"role_assignments": json.loads(out)}
+
 # ==============================================================================
 # Oracle Provider Engine
 # ==============================================================================
@@ -455,6 +514,56 @@ class OracleVerifier:
 
         return False, {"provider": "oracle", "error": "Unable to verify Oracle OCI credentials"}
 
+    def inspect_os_bucket(self, bucket_name):
+        out, err, code = run_cmd(["oci", "os", "bucket", "get", "--name", bucket_name, "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot inspect OCI Object Storage bucket {bucket_name}"}
+        return json.loads(out)
+
+    def inspect_nsg(self, nsg_id):
+        out, err, code = run_cmd(["oci", "network", "nsg", "rules", "list", "--nsg-id", nsg_id, "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot inspect OCI NSG {nsg_id}"}
+        return json.loads(out)
+
+    def inspect_iam_policies(self, compartment_id=None):
+        cid = compartment_id or self.tenancy_id
+        out, err, code = run_cmd(["oci", "iam", "policy", "list", "--compartment-id", cid, "--all", "--output", "json"])
+        if code != 0 or not out:
+            return {"error": err or f"Cannot list OCI IAM policies for {cid}"}
+        return json.loads(out)
+
+
+class OtherCloudVerifier:
+    def __init__(self, platform, creds):
+        self.platform = platform
+        self.creds = creds
+
+    def test_connection(self):
+        if self.platform == "digitalocean":
+            out, err, code = run_cmd(["doctl", "account", "get", "--output", "json"])
+            return (code == 0, json.loads(out) if code == 0 and out else {"provider": "digitalocean", "error": err or "doctl failed"})
+        if self.platform == "alibaba":
+            out, err, code = run_cmd(["aliyun", "sts", "GetCallerIdentity"])
+            return (code == 0, json.loads(out) if code == 0 and out else {"provider": "alibaba", "error": err or "aliyun failed"})
+        if self.platform == "cloudflare":
+            tok = self.creds.get("cloudflareApiToken") or self.creds.get("apiToken") or os.environ.get("CLOUDFLARE_API_TOKEN")
+            if not tok:
+                return False, {"provider": "cloudflare", "error": "Missing Cloudflare API token"}
+            req = urllib.request.Request(
+                "https://api.cloudflare.com/client/v4/user/tokens/verify",
+                headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return True, json.loads(resp.read().decode("utf-8"))
+            except Exception as e:
+                return False, {"provider": "cloudflare", "error": str(e)}
+        if self.platform == "ibm":
+            out, err, code = run_cmd(["ibmcloud", "target", "--output", "json"])
+            return (code == 0, json.loads(out) if code == 0 and out else {"provider": "ibm", "error": err or "ibmcloud failed"})
+        return False, {"provider": self.platform, "error": "Unsupported provider"}
+
 # ==============================================================================
 # CLI Entrypoint
 # ==============================================================================
@@ -470,7 +579,17 @@ def main():
     # Subcommand: inspect-resource
     p_insp = subparsers.add_parser("inspect-resource", help="Inspect cloud resource configuration")
     p_insp.add_argument("--session-dir", help="Path to session directory")
-    p_insp.add_argument("--resource-type", required=True, choices=["s3-bucket", "security-group", "gcs-bucket", "azure-storage", "raw"])
+    p_insp.add_argument(
+        "--resource-type",
+        required=True,
+        choices=[
+            "s3-bucket", "security-group",
+            "gcs-bucket", "gcp-firewall", "gcp-iam",
+            "azure-storage", "azure-nsg", "azure-rbac",
+            "oci-bucket", "oci-nsg", "oci-iam",
+            "raw",
+        ],
+    )
     p_insp.add_argument("--resource-id", required=True, help="Resource identifier (bucket name, SG ID, etc.)")
 
     # Subcommand: verify-finding
@@ -501,6 +620,8 @@ def main():
         verifier = AzureVerifier(credentials)
     elif platform == "oracle":
         verifier = OracleVerifier(credentials)
+    elif platform in ["digitalocean", "alibaba", "cloudflare", "ibm"]:
+        verifier = OtherCloudVerifier(platform, credentials)
     else:
         print(f"[!] Unsupported cloud platform: '{platform}'")
         sys.exit(1)
@@ -532,8 +653,30 @@ def main():
         elif platform == "gcp":
             if res_type in ["gcs-bucket", "s3-bucket"]:
                 res = verifier.inspect_storage_bucket(res_id)
+            elif res_type == "gcp-firewall":
+                res = verifier.inspect_firewall_rule(res_id)
+            elif res_type == "gcp-iam":
+                res = verifier.inspect_iam_policy(res_id)
             else:
                 res = {"error": f"Unsupported resource type {res_type} for GCP"}
+        elif platform == "azure":
+            if res_type == "azure-storage":
+                res = verifier.inspect_storage_account(res_id)
+            elif res_type == "azure-nsg":
+                res = verifier.inspect_nsg(res_id)
+            elif res_type == "azure-rbac":
+                res = verifier.inspect_rbac()
+            else:
+                res = {"error": f"Unsupported resource type {res_type} for Azure"}
+        elif platform == "oracle":
+            if res_type == "oci-bucket":
+                res = verifier.inspect_os_bucket(res_id)
+            elif res_type == "oci-nsg":
+                res = verifier.inspect_nsg(res_id)
+            elif res_type == "oci-iam":
+                res = verifier.inspect_iam_policies(res_id)
+            else:
+                res = {"error": f"Unsupported resource type {res_type} for Oracle OCI"}
         else:
             res = {"status": "unsupported_platform_inspection", "platform": platform}
 
@@ -556,18 +699,21 @@ def main():
             if "s3" in chk or "bucket" in chk:
                 s3_info = verifier.inspect_s3_bucket(res_id)
                 bpa = s3_info.get("public_access_block", {}).get("PublicAccessBlockConfiguration", {})
-                is_bpa_enabled = (bpa.get("BlockPublicAcls") is True and bpa.get("IgnorePublicAcls") is True and bpa.get("BlockPublicPolicy") is True and bpa.get("RestrictPublicBuckets") is True)
+                abpa = s3_info.get("account_public_access_block", {}).get("PublicAccessBlockConfiguration", {})
+                is_bucket_bpa = isinstance(bpa, dict) and (bpa.get("BlockPublicAcls") is True and bpa.get("IgnorePublicAcls") is True and bpa.get("BlockPublicPolicy") is True and bpa.get("RestrictPublicBuckets") is True)
+                is_acct_bpa = isinstance(abpa, dict) and (abpa.get("BlockPublicAcls") is True and abpa.get("IgnorePublicAcls") is True and abpa.get("BlockPublicPolicy") is True and abpa.get("RestrictPublicBuckets") is True)
 
-                if is_bpa_enabled:
+                if is_acct_bpa or is_bucket_bpa:
                     result["status"] = "COMPENSATED"
-                    result["evidence"] = "S3 Block Public Access is strictly enabled on the bucket."
-                    result["compensating_controls"].append("Bucket-level Block Public Access (All 4 settings True)")
+                    scope = "Account-level" if is_acct_bpa else "Bucket-level"
+                    result["evidence"] = f"{scope} S3 Block Public Access is strictly enabled (all 4 flags True)."
+                    result["compensating_controls"].append(f"{scope} Block Public Access (All 4 settings True)")
                 elif s3_info.get("anonymous_probe_readable"):
                     result["status"] = "CONFIRMED"
                     result["evidence"] = "Bucket verified publicly readable via anonymous HTTP GET requests."
                 else:
                     result["status"] = "CONFIRMED"
-                    result["evidence"] = f"Bucket Block Public Access is disabled. Current configuration: {bpa}"
+                    result["evidence"] = f"Bucket and Account Block Public Access are disabled. Bucket BPA: {bpa}"
 
             elif "securitygroup" in chk or "sg" in chk or "ssh" in chk or "rdp" in chk:
                 sg_info = verifier.inspect_security_group(res_id)
@@ -577,6 +723,43 @@ def main():
                 else:
                     result["status"] = "CONFIRMED"
                     result["evidence"] = f"Security Group is attached to {sg_info['attached_interfaces_count']} active network interfaces with ingress rules."
+
+        elif platform == "gcp":
+            if "bucket" in chk or "storage" in chk or "gcs" in chk:
+                gcs_info = verifier.inspect_storage_bucket(res_id)
+                if gcs_info.get("has_public_bindings") or gcs_info.get("anonymous_probe_readable"):
+                    result["status"] = "CONFIRMED"
+                    result["evidence"] = f"GCS bucket {res_id} has public IAM bindings or anonymous read access."
+                else:
+                    result["status"] = "FALSE_POSITIVE"
+                    result["evidence"] = f"GCS bucket {res_id} has no allUsers/allAuthenticatedUsers bindings and is not anonymously readable."
+            elif "firewall" in chk or "ssh" in chk or "rdp" in chk:
+                fw_info = verifier.inspect_firewall_rule(res_id)
+                if "error" not in fw_info:
+                    result["status"] = "CONFIRMED" if not fw_info.get("disabled") else "FALSE_POSITIVE"
+                    result["evidence"] = f"GCP firewall rule {res_id} disabled={fw_info.get('disabled')}, sourceRanges={fw_info.get('sourceRanges')}"
+
+        elif platform == "azure":
+            if "storage" in chk or "blob" in chk:
+                az_info = verifier.inspect_storage_account(res_id)
+                if az_info.get("allow_blob_public_access") is False:
+                    result["status"] = "COMPENSATED"
+                    result["evidence"] = "Azure Storage Account has allowBlobPublicAccess=false."
+                    result["compensating_controls"].append("Storage Account allowBlobPublicAccess=false")
+                elif "error" not in az_info:
+                    result["status"] = "CONFIRMED"
+                    result["evidence"] = f"Azure Storage Account {res_id} allows public blob access or weak TLS: {az_info}"
+
+        elif platform == "oracle":
+            if "bucket" in chk or "storage" in chk or "par" in chk:
+                oci_info = verifier.inspect_os_bucket(res_id)
+                pub_type = oci_info.get("data", oci_info).get("public-access-type")
+                if pub_type and pub_type != "NoPublicAccess":
+                    result["status"] = "CONFIRMED"
+                    result["evidence"] = f"OCI bucket {res_id} has public-access-type={pub_type}."
+                elif "error" not in oci_info:
+                    result["status"] = "FALSE_POSITIVE"
+                    result["evidence"] = f"OCI bucket {res_id} has public-access-type=NoPublicAccess."
 
         print(json.dumps(result, indent=2))
 

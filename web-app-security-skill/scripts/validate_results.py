@@ -63,8 +63,9 @@ def validate_results_file(file_path):
         ]
 
         for req in required_fields:
-            if req not in item or item[req] is None:
-                errors.append(f"{prefix} missing required field '{req}'")
+            val = item.get(req)
+            if req not in item or val is None or (isinstance(val, str) and not val.strip()):
+                errors.append(f"{prefix} missing or empty required field '{req}'")
 
         severity = str(item.get("severity", "")).lower()
         if severity not in VALID_SEVERITIES:
