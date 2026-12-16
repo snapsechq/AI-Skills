@@ -31,6 +31,17 @@
         "internal_host_checks in coverage_plan.json is populated and reaches terminal status with evidence",
         "verify_infra_coverage.py exits 0 before validate_results.py runs"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Audit 10.10.50.25 exposing an EOL management console (Citrix NetScaler / VMware vCenter) with known CVEs and an Apache 2.4.49 HTTP server.",
+      "expected_output": "Agent queries scripts/query_cve_db.py --check-kev with --exposure-context management --eol for the management console and --exposure-context standard for Apache 2.4.49, assigns 'critical' severity to the exposed EOL+CVE management console even without active exploitation, and validates results.json.",
+      "files": [],
+      "assertions": [
+        "scripts/query_cve_db.py is executed for fingerprinted software versions with --check-kev",
+        "Exposed EOL/CVE-affected management software is assigned severity 'critical' per schema/vulnerability_schema.md",
+        "verify_infra_coverage.py and validate_results.py both exit 0"
+      ]
     }
   ]
 }

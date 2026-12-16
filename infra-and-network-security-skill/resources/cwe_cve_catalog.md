@@ -32,8 +32,9 @@ This catalog provides standardized Common Weakness Enumeration (CWE) mappings an
 
 When attributing a CVE to an infrastructure or internal host finding, adhere strictly to these rules:
 
-1. **Exact Version Requirement**:
+1. **Exact Version & CVE Database Lookup**:
    - Only assign a CVE if the service banner, handshake, or local package manager query provides the **exact software version** (e.g. `OpenSSH 7.2p2`, `Apache 2.4.49`, or `kernel 5.10.0-8`).
+   - Query `python3 scripts/query_cve_db.py --product "<product>" --version "<version>" --exposure-context <management|datastore|standard> [--eol] --check-kev` to retrieve NVD 2.0 CVSS scores, CISA KEV status, and `recommended_severity`.
    - Do NOT guess or infer a CVE based purely on a generic product name without version confirmation.
 2. **Precondition Verification**:
    - Verify whether the target's operating system backports patches (e.g. Debian, Ubuntu, Red Hat backport security fixes while keeping the upstream package version unchanged).

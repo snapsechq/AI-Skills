@@ -42,6 +42,7 @@ Your mission is to perform **exhaustive, adversary-minded, non-destructive** sec
   * `scripts/verify_infra_coverage.py` — Hard gate verifying 100% of `targets`, `port_checks`, `offensive_sweep_checks`, and `internal_host_checks` reached terminal status with evidence.
   * `scripts/validate_results.py` — Verifies that `results.json` complies strictly with the schema.
   * `scripts/service_prober.py` — Nmap-powered service prober, XML result parser, and safe protocol verification helpers.
+  * `scripts/query_cve_db.py` — Deterministic NIST NVD 2.0 + CISA KEV CVE lookup and CVSS/EOL/context-based severity calculator.
 * `skills/` — Modular, offensive domain-specific testing guides:
   * `skills/hunt-offensive-mindset.md` — Red-team operator discipline, anti-throttling rules, full-host cadence, and proof-without-harm.
   * `skills/host-and-port-recon.md` — Host discovery, full port scanning, banner grabbing, and OS identification.
@@ -166,7 +167,9 @@ Once `recon_knowledge.json` is ready, transition to the Infrastructure Security 
 ---
 
 ### Step 6: Result Compilation & Schema Compliance
-1. **Format Findings**:
+1. **Format Findings & Assign Unified Severity**:
+   - For every fingerprinted daemon/service/appliance version, run `python3 scripts/query_cve_db.py --product <name> --version <ver> --exposure-context <management|datastore|standard> [--eol] --check-kev` (following `skills/known-cve-and-software-auditing.md` to rule out distro backports).
+   - Assign `severity` using the **Unified Network Pentest Severity Matrix** in `schema/vulnerability_schema.md` (`final_severity = max(baseline_finding_severity, highest_confirmed_cve_severity)`), covering both exploitable vulnerabilities and high-impact exposures (e.g., exposed EOL/CVE-affected management software = `critical`).
    - Format each verified finding into a JSON object matching the `Vulnerability` schema in `schema/vulnerability_schema.md`.
    - Ensure required fields are populated:
      - `orgId`: From context.
