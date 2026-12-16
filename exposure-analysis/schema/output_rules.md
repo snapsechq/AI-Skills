@@ -77,13 +77,25 @@ The `action_plan` is a prioritized, step-by-step list of **remediation steps** t
 
 ## 6. Severity & Confidence Definitions
 
-### Severity Scale
-* `critical`: Direct compromise of critical systems, identity infrastructure, sensitive financial operations, major data access, remote code execution, **Web UI login bypasses via empty or default credentials**, and **any sensitive credentials or secrets (e.g., FTP, database, API keys) exposed behind such a portal**.
-* `high`: Significant unauthorized access, account takeover, administrative compromise, privilege escalation.
-* `medium`: Limited unauthorized access, data exposure, security boundary bypass with moderate impact.
-* `low`: Real security impact, but genuinely limited. Discard any technical issue that has zero practical impact.
+### Exposure Severity Scale (Attack-Surface Risk Model)
+In Exposure Analysis, severity reflects **internet-exposure risk and blast radius**—not solely whether an active exploit PoC was executed:
 
-### Severity Escalation Rules
+* **`critical`**:
+  * Unauthenticated access to internal/admin/management interfaces, databases, caches, container daemons (`Docker`, `Kubelet`, `etcd`), CI/CD consoles, or leaked secrets (`.env`, `.git`, API keys).
+  * Web UI login bypasses via empty or default credentials, and any sensitive credentials/secrets exposed behind them.
+  * **Publicly exposed management software, VPN/network/telecom appliances, or admin consoles that are End-of-Life (EOL) or running a version with known CVEs**—regardless of whether active exploitability is proven.
+  * Any internet-facing asset running a version with a **CVSS `9.0–10.0` CVE** or **CISA KEV-listed CVE** (unless distro backporting is proven).
+* **`high`**:
+  * Publicly exposed management/admin/BI/CI-CD portals (even with authentication enabled) or publicly exposed databases/internal services (e.g., MySQL, PostgreSQL, SMB, NFS, LDAP) reachable from the internet.
+  * Development/staging environments, internal APIs, or origin IPs bypassing WAF/Zero Trust/CDN controls.
+  * **EOL software** on standard web/application services, or exposed services with **CVSS `7.0–8.9` CVEs** (non-KEV).
+* **`medium`**:
+  * Outdated (non-EOL) standard services with **CVSS `4.0–6.9` CVEs**, permissive CORS, weak/expired TLS certificates, missing DMARC enforcement (`p=none`) enabling spoofing, or non-secret debug/metrics endpoints.
+* **`low`**:
+  * Limited-impact exposures such as non-sensitive directory listings, legacy TLS 1.0/1.1 without downgrade proof, or **CVSS `0.1–3.9` CVEs**.
+
+### Severity Escalation & CVE-Based Severity Rules
+* **Exposure-Context CVE Rule:** Pass `--exposure-context` (`management`, `datastore`, `standard`) and `--eol` (when software is End-of-Life) to `scripts/query_cve_db.py`. Exposed **management** software that is **EOL** or has **any** confirmed applicable CVE (`>= low`) MUST be rated **`critical`**. For other exposures, set final `severity` to `max(baseline_exposure_severity, highest_confirmed_cve_severity)`.
 * **Existing Exposures:** When active validation of an entry in `existing_exposures.json` proves it exposes a Web UI accessible with **empty credentials** or **default credentials**, escalate its `severity` to `critical`, set `confidence.value` to `high`, and update `impact`, `steps_to_reproduce`, `attack_path`, and `action_plan` while keeping `title`, `associatedAsset`, and `exposure_tag` (if present) exact.
 * **Newly Discovered Chained Exposures:** Report both the newly discovered empty/default-credential Web UI access and any newly uncovered secondary credential/secret exposure behind it with `severity: "critical"`, documenting the full chained `attack_path`.
 

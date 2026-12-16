@@ -157,6 +157,9 @@ Build an evidence-backed Security Posture Profile of the organization in `sessio
   17. `skills/email-security.md` — Audit SPF/DKIM/DMARC policies for spoofing risk, dangling SPF/MX targets, and exposed mail/webmail interfaces.
   18. `skills/auth-sso-exposure.md` — Inspect OIDC/SAML metadata, open self-registration on internal portals, OAuth/SSO fallback weaknesses, and anonymous LDAP binds.
   19. `skills/saas-bi-exposure.md` — Probe publicly exposed BI dashboards, workflow/low-code platforms, and internal collaboration/wiki portals.
+  20. `skills/cve-version-matching.md` — Query the NIST NVD 2.0 + CISA KEV CVE database for every fingerprinted software/service version and determine CVE-driven exposure severities.
+  21. `skills/network-switch-router-exposure.md` — Audit exposed routers, switches, and network management interfaces/CVEs.
+  22. `skills/telecom-server-exposure.md` — Audit exposed SIP/VoIP/telecom signaling servers and version CVEs.
 
 * Supporting **Tool Playbooks (`tools/`)** and **Helper Scripts (`scripts/`)** to consult on demand during testing:
   - `tools/nmap.md` — Port scanning, service/version detection, and NSE scripts.
@@ -164,6 +167,7 @@ Build an evidence-backed Security Posture Profile of the organization in `sessio
   - `tools/sqlmap.md` — Automated SQL injection detection and non-destructive validation.
   - `tools/wpscan.md` — WordPress core, plugin, theme, and user enumeration.
   - `scripts/probe_asset.py` — Probe asset URLs for connectivity, headers, and common sensitive paths (`/.git/HEAD`, `/.env`, `/actuator/*`, `/swagger-ui.html`, etc.).
+  - `scripts/query_cve_db.py` — Query NIST NVD 2.0 + CISA KEV for exact software versions and compute recommended CVSS-based exposure severity.
   - `scripts/build_coverage_plan.py` — Build `session-<session_id>/coverage_plan.json` enumerating 100% of assets and existing exposures.
   - `scripts/verify_coverage.py` — Hard gate verifying 100% of `coverage_plan.json` entries reached a terminal status before output generation.
 
@@ -205,6 +209,7 @@ Do not proceed to Step 7 until `verify_coverage.py` exits with code `0` (100% of
 
 ## Step 7 - Format & Output
 * Confirm `session-<session_id>/checklist.md` has 100% skill coverage (no remaining `- [ ]` or `- [~]` entries).
+* **Exposure-Centric CVE & Severity Rule:** Exposure Analysis measures **attack-surface risk**, not just active exploitability. Whenever a software, service, or firmware version is detected on an asset, query `scripts/query_cve_db.py --product <name> --version <ver> --exposure-context <management|datastore|standard> [--eol] --check-kev`. If **management software / appliances** are exposed online and are **EOL** or have **known CVEs**, rate the exposure **`critical`** even without proving active exploitation. For all other exposures, follow the Exposure Severity Scale in `schema/output_rules.md` (`max(baseline_exposure_severity, highest_confirmed_cve_severity)`), citing the CVE ID and CVSS score.
 * Assign a deterministic `exposure_tag` to every finding strictly following the specification in `schema/output_rules.md`. Ensure identical exposures on the same target always produce the exact same tag for ingestion deduplication.
 * Generate a tailored `action_plan` (an ordered list of remediation steps, each with `title` and `description`) for every finding, covering immediate containment, root-cause fix, and verification.
 * **Enrich Existing Exposures**: Check `session-<session_id>/existing_exposures.json` for any existing exposures that are missing `action_plan` or other schema fields (`attack_path`, `exposure_tag`, `remediation`, `steps_to_reproduce`, `references`, `impact`, `description`). For any incomplete existing exposure, enrich and include it in the output with the missing fields populated, **keeping its `title` and `associatedAsset` (and `exposure_tag` if already present) exact and unchanged** so backend ingestion updates the existing record rather than creating a duplicate. Omit existing exposures that are already complete.

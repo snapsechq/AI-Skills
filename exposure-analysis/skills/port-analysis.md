@@ -46,13 +46,15 @@ When a sensitive service listener is detected:
    * **Web & Administrative Portals**: Use `scripts/probe_asset.py` to identify unauthenticated administrative consoles.
 3. **Boundary Verification**: Verify whether the asset represents an unintended exposure bypassing network segmentation (e.g., origin server exposed directly while the hostname sits behind a CDN/WAF).
 
-### Step 5: Version Fingerprinting & Known CVE Correlation
-Identify exact software versions running on open ports and evaluate whether known public CVEs apply:
-1. **Extract Exact Version**: Read full banners from HTTP headers (`Server`, `X-Powered-By`), SSH banners, or service strings.
-2. **Cross-Reference Public CVEs**:
-   * Check for high-confidence CVEs with public functional impact (e.g., remote unauthenticated command execution, authentication bypass).
-   * Confirm version matches the vulnerable range without speculative guesswork.
-   * Only report CVEs where the vulnerable component is actively exposed and reachable on that port.
+### Step 5: Version Fingerprinting & CVE Database Correlation
+Identify exact software versions running on open ports and query the CVE database (`skills/cve-version-matching.md`):
+1. **Extract Exact Version**: Read full banners from HTTP headers (`Server`, `X-Powered-By`), SSH banners, or `nmap -sV` service strings.
+2. **Query CVE Database**:
+   ```bash
+   python3 scripts/query_cve_db.py --product "<product>" --version "<version>" --exposure-context <management|datastore|standard> [--eol] --check-kev
+   ```
+   * Confirm version matches the vulnerable range and rule out OS vendor backporting.
+   * For exposed **management** software/appliances that are **EOL** or have confirmed CVEs, rate **`critical`** even without an exploit PoC; otherwise set `severity` to `max(baseline_exposure_severity, highest_confirmed_cve_severity)` per `schema/output_rules.md`.
 
 ### Step 6: Non-Findings vs. Real Exposures
 Follow the strict validation constraints in `resources/finding_Validation_example.md`:

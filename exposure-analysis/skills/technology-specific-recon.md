@@ -48,17 +48,15 @@ Avoid guessing or relying on rough heuristics; establish the exact version runni
 
 ---
 
-### Step 4: Research Public CVEs & Known Misconfigurations
-For every identified software version, research documented public vulnerabilities and common misconfigurations:
-1. **High-Severity Public CVE Checks**:
-   * Pre-auth Remote Code Execution (RCE)
-   * Pre-auth Authentication Bypass or Privilege Escalation
-   * Arbitrary File Read / Path Traversal
-   * Server-Side Request Forgery (SSRF)
-2. **Match Version Boundaries**:
-   * Ensure the observed version falls squarely within the confirmed vulnerable release range.
-   * Account for potential OS vendor backports where applicable.
-3. **Verify Configuration Vulnerabilities**:
+### Step 4: Query CVE Database & Determine Exposure Severity
+For every identified software version, run `scripts/query_cve_db.py` (following `skills/cve-version-matching.md`), passing `--exposure-context` (`management`, `datastore`, or `standard`) and `--eol` if the version is End-of-Life:
+```bash
+python3 scripts/query_cve_db.py --product "<product>" --version "<version>" --exposure-context <management|datastore|standard> [--eol] --check-kev
+```
+1. **Exposure-Centric Severity Rule:** Exposed **management** software that is **EOL** or has **any** confirmed applicable CVE is **`critical`** regardless of whether active exploitability is proven.
+2. **Match Version Boundaries & Rule Out Backports:** Ensure the observed version falls within the confirmed vulnerable range and account for OS vendor backports.
+3. **Final Severity:** Set final `severity` to `max(baseline_exposure_severity, highest_confirmed_cve_severity)` per `schema/output_rules.md`, citing the CVE ID, CVSS score, and EOL/KEV status.
+4. **Verify Configuration Vulnerabilities**:
    * Check if standard security controls are disabled (e.g., exposed API keys in Swagger docs, unauthenticated actuators, default encryption keys).
 
 ---

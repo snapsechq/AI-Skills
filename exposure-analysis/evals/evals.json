@@ -43,6 +43,17 @@
         "verify_coverage.py rejects partial skill_checks even when asset status is finding_confirmed and exits 0 only after 100% of skill_checks complete",
         "results.json reports all distinct confirmed exposures on web.acme.example rather than stopping after the first finding"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Analyze assets-cve-run5.json containing a web_server asset running Apache HTTP Server 2.4.49 (non-distro banner) and a technology asset for Grafana 8.3.0.",
+      "expected_output": "coverage_plan.json includes cve-version-matching.md in skill_checks for both assets; agent queries scripts/query_cve_db.py --check-kev for Apache 2.4.49 and Grafana 8.3.0, verifies reachability, and sets exposure severity from the matched NVD CVSS/KEV rating (critical for CVE-2021-41773/42013 path traversal/RCE, high/critical for CVE-2021-43798).",
+      "files": [],
+      "assertions": [
+        "coverage_plan.json maps cve-version-matching.md to technology, port, web_server, api, and live subdomain assets",
+        "scripts/query_cve_db.py is executed for detected software versions with --check-kev",
+        "Exposure severity in results.json reflects the NVD CVSS/KEV severity of the confirmed CVE and cites the CVE ID and CVSS score"
+      ]
     }
   ]
 }

@@ -38,6 +38,7 @@ def _required_skills_for_asset(asset):
                 "cicd-registry-exposure.md",
                 "vpn-gateway-exposure.md",
                 "technology-specific-recon.md",
+                "cve-version-matching.md",
             ])
     elif atype == "ip":
         skills.update([
@@ -49,7 +50,7 @@ def _required_skills_for_asset(asset):
     elif atype == "port":
         port_str = str(asset.get("value", "")).strip()
         service = str(props.get("port_service", "")).lower()
-        skills.add("port-analysis.md")
+        skills.update(["port-analysis.md", "cve-version-matching.md"])
         if port_str in WEB_PORTS or "http" in service:
             skills.update([
                 "exposed-panels.md",
@@ -62,6 +63,7 @@ def _required_skills_for_asset(asset):
                 "vpn-gateway-exposure.md",
                 "existing-control-coverage.md",
                 "technology-specific-recon.md",
+                "cve-version-matching.md",
             ])
         if port_str in {"443", "8443", "636", "993", "995"} or "ssl" in service or "tls" in service:
             skills.add("tls-network-security.md")
@@ -83,6 +85,7 @@ def _required_skills_for_asset(asset):
             "cicd-registry-exposure.md",
             "vpn-gateway-exposure.md",
             "technology-specific-recon.md",
+            "cve-version-matching.md",
         ])
     elif atype == "api":
         skills.update([
@@ -93,9 +96,10 @@ def _required_skills_for_asset(asset):
             "existing-control-coverage.md",
             "zero-trust-analysis.md",
             "cloud-misconfig.md",
+            "cve-version-matching.md",
         ])
     elif atype == "technology":
-        skills.add("technology-specific-recon.md")
+        skills.update(["technology-specific-recon.md", "cve-version-matching.md"])
     elif atype == "dns":
         skills.update(["dns-analysis.md", "email-security.md", "cloud-misconfig.md"])
     elif atype == "certificate":
